@@ -6,7 +6,7 @@ const T = {
   ka: {
     method: { bog: 'Bank of Georgia (ონლაინ)', tbc: 'TBC Bank (ონლაინ)', stripe: 'Stripe (ბარათით ონლაინ)', courier: 'კურიერთან', cash: 'ადგილზე', transfer: 'საბანკო გადარიცხვა (შეამოწმეთ ანგარიშზე ჩარიცხვა)' },
     cat: { delivery: 'მიწოდება', payment: 'გადახდა', problem: 'პრობლემა/პრეტენზია', general: 'ზოგადი კითხვა' },
-    size: 'ზომა', total: 'ჯამი', byCustomer: 'მყიდველმა', byAdmin: 'ადმინისტრატორმა',
+    size: 'ზომა', fit: 'ჭრილი', total: 'ჯამი', byCustomer: 'მყიდველმა', byAdmin: 'ადმინისტრატორმა',
     newOrder: id => `🛒 <b>ახალი შეკვეთა ${id}</b>`, paid: id => `✅ <b>გადახდილია: შეკვეთა ${id}</b>`, failed: id => `❌ <b>გადახდა ვერ შესრულდა: შეკვეთა ${id}</b>`,
     refundNeeded: (id, by) => `↩️ <b>საჭიროა თანხის დაბრუნება: შეკვეთა ${id}</b>\nშეკვეთა გააუქმა ${by} გადახდის შემდეგ.`,
     refundHint: 'დააბრუნეთ თანხა ბანკის/შლუზის კაბინეტში, შემდეგ დააჭირეთ „თანხის დაბრუნების დადასტურებას“ ადმინ-პანელში.',
@@ -18,7 +18,7 @@ const T = {
   en: {
     method: { bog: 'Bank of Georgia (online)', tbc: 'TBC Bank (online)', stripe: 'Stripe (card online)', courier: 'Pay the courier', cash: 'Pay on site', transfer: 'Bank transfer (check the incoming payment)' },
     cat: { delivery: 'Delivery', payment: 'Payment', problem: 'Problem/Complaint', general: 'General question' },
-    size: 'size', total: 'Total', byCustomer: 'the customer', byAdmin: 'the administrator',
+    size: 'size', fit: 'fit', total: 'Total', byCustomer: 'the customer', byAdmin: 'the administrator',
     newOrder: id => `🛒 <b>New order ${id}</b>`, paid: id => `✅ <b>Paid: order ${id}</b>`, failed: id => `❌ <b>Payment failed: order ${id}</b>`,
     refundNeeded: (id, by) => `↩️ <b>Refund required: order ${id}</b>\nThe order was cancelled by ${by} after payment.`,
     refundHint: 'Return the money in the bank/gateway dashboard, then press "Confirm refund" in the admin panel.',
@@ -30,7 +30,7 @@ const T = {
   ru: {
     method: { bog: 'Bank of Georgia (онлайн)', tbc: 'TBC Bank (онлайн)', stripe: 'Stripe (карта онлайн)', courier: 'Курьеру', cash: 'На месте', transfer: 'Банковский перевод (проверьте поступление на счёт)' },
     cat: { delivery: 'Доставка', payment: 'Оплата', problem: 'Проблема/Претензия', general: 'Общий вопрос' },
-    size: 'размер', total: 'Итого', byCustomer: 'покупателем', byAdmin: 'администратором',
+    size: 'размер', fit: 'крой', total: 'Итого', byCustomer: 'покупателем', byAdmin: 'администратором',
     newOrder: id => `🛒 <b>Новый заказ ${id}</b>`, paid: id => `✅ <b>Оплачено: заказ ${id}</b>`, failed: id => `❌ <b>Платёж не прошёл: заказ ${id}</b>`,
     refundNeeded: (id, by) => `↩️ <b>Требуется возврат средств: заказ ${id}</b>\nЗаказ отменён ${by} после оплаты.`,
     refundHint: 'Верните деньги в кабинете банка/шлюза, затем нажмите «Подтвердить возврат средств» в админке.',
@@ -48,7 +48,7 @@ function makeTelegram(cfg) {
   const name = i => (i.name && (i.name[cfg.telegram.lang] || i.name.ka || i.name.en || i.name.ru)) || i.id;
   const method = m => L.method[m] || m;
   // размер — отдельно и заметно, чтобы сразу было видно, какой товар какого размера заказан
-  const itemsText = order => order.items.map(i => `• ${h(name(i))}${i.size ? ` — <b>${L.size} ${h(i.size)}</b>` : ''} × ${i.qty} — ${fmtMoney(i.priceTetri * i.qty)} ₾`).join('\n');
+  const itemsText = order => order.items.map(i => `• ${h(name(i))}${i.size ? ` — <b>${L.size} ${h(i.size)}</b>` : ''}${i.fit ? ` — <b>${L.fit} ${h(i.fit)}</b>` : ''} × ${i.qty} — ${fmtMoney(i.priceTetri * i.qty)} ₾`).join('\n');
   const orderBlock = order => `👤 ${h(order.customer_name)}\n📞 ${h(order.phone)}\n📍 ${h(order.address)}\n📦\n${itemsText(order)}\n💰 ${L.total}: <b>${fmtMoney(order.total_tetri)} ₾</b>\n💳 ${h(method(order.method))}`;
   const by = b => (b === 'customer' ? L.byCustomer : L.byAdmin);
 

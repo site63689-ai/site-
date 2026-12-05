@@ -14,7 +14,7 @@
  */
 const { HttpError, nowIso } = require('./util');
 const { upsertProducts } = require('./seed');
-const { cleanSizes, cleanSizesEnabled, cleanSizeGrids } = require('./sizes');
+const { cleanSizes, cleanFits } = require('./sizes');
 
 const SECTIONS = ['products', 'settings', 'story', 'reviews'];
 const STAFF_SECTIONS = ['products', 'reviews']; // младшие администраторы: товары и отзывы, как в их вкладках
@@ -43,8 +43,10 @@ function cleanProduct(p) {
     rating: Number.isFinite(rating) && rating >= 0 && rating <= 5 ? rating : 5,
     reviewsCount: Math.max(0, Math.min(1e6, Math.floor(Number(p.reviewsCount) || 0))),
     inStock: p.inStock !== false,
-    // размерная сетка: 'none' | 'clothing' | 'shoes' и размеры, отмеченные админом как имеющиеся в наличии
-    ...cleanSizes(p.sizeType, p.sizes)
+    // размерная сетка: 'none' | 'clothing' | 'pants' | 'shoes' | 'custom' и размеры, отмеченные админом как имеющиеся в наличии
+    ...cleanSizes(p.sizeType, p.sizes),
+    // крой / посадка на выбор покупателю (пусто — не выбирается)
+    fits: cleanFits(p.fits)
   };
 }
 
@@ -72,10 +74,7 @@ const SETTING_RULES = {
   payGateways: v => { const o = v && typeof v === 'object' ? v : {}; const r = {}; ['tbc', 'bog', 'stripe'].forEach(k => { if (k in o) r[k] = o[k] !== false; }); return r; },
   bannerDesc: v => langObj(v, 2000),
   delZone: v => langObj(v, 2000),
-  delPrice: v => langObj(v, 2000),
-  // Размеры: выбор размера включается для всего магазина; сетки — одежда, обувь или обе
-  sizesEnabled: cleanSizesEnabled,
-  sizeGrids: cleanSizeGrids
+  delPrice: v => langObj(v, 2000)
 };
 const PUBLIC_SETTING_KEYS = Object.keys(SETTING_RULES);
 

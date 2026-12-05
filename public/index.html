@@ -300,7 +300,7 @@
         .size-chip { min-width: 2.5rem; padding: 0.32rem 0.6rem; border: 1.5px solid var(--border); background: #fff; border-radius: 0.55rem; font-weight: 700; font-size: 0.85rem; cursor: pointer; color: var(--text-main); font-family: inherit; line-height: 1.2; }
         .size-chip:hover { border-color: var(--primary); }
         .size-chip.selected { border-color: var(--primary); background: var(--primary); color: #fff; }
-        .size-chip.off, .size-chip.off:hover { opacity: 0.42; text-decoration: line-through; cursor: not-allowed; border-style: dashed; border-color: var(--border); background: #fff; color: inherit; }
+        .size-admin .size-own { width: 100%; margin-top: 0.35rem; }
         .size-admin-note { font-size: 0.8rem; color: var(--text-light); margin-top: 0.35rem; }
         .size-picker.need-size .size-chip { border-color: #dc2626; animation: sizePulse 0.45s ease 2; }
         @keyframes sizePulse { 50% { transform: scale(1.08); } }
@@ -697,22 +697,6 @@
                         <small style="color: var(--text-light);" id="adminCardHint">კალათაში გადარიცხვისთვის გამოიყენება რეკვიზიტები „გადახდა და API“ ჩანართიდან (ინახება სერვერზე).</small>
                     </div>
 
-                    <div class="form-group size-admin" id="sizeSettingsBox">
-                        <label class="checkbox-group" for="toggleSizesEnabled">
-                            <input type="checkbox" id="toggleSizesEnabled" onchange="byId('sizeGridsRow').style.display = this.checked ? '' : 'none'">
-                            <span id="labelToggleSizes">📏 ზომის არჩევის ჩართვა</span>
-                        </label>
-                        <div id="sizeGridsRow" style="display:none;">
-                            <label for="settingSizeGrids" id="labelSizeGridsMode">ზომების ბადე</label>
-                            <select id="settingSizeGrids">
-                                <option value="both" id="optSizeGridsBoth">ტანსაცმელი და ფეხსაცმელი</option>
-                                <option value="clothing" id="optSizeGridsClothing">მხოლოდ ტანსაცმელი</option>
-                                <option value="shoes" id="optSizeGridsShoes">მხოლოდ ფეხსაცმელი</option>
-                            </select>
-                        </div>
-                        <small style="color: var(--text-light);" id="sizesSettingHint">გამორთულ მდგომარეობაში მაღაზია მუშაობს ზომების გარეშე.</small>
-                    </div>
-
                     <div class="instruction-card"><h5 id="labelPins">🔑 ადმინისტრატორთა PIN-კოდები</h5><p id="pinsHint">PIN-კოდები ინდივიდუალურია და იმართება „ადმინისტრატორის როლები“ ჩანართში.</p></div>
                     <button type="button" class="btn" onclick="saveSettings()" style="width:100%; margin-top:1rem; padding: 0.9rem;" id="btnSaveSettings">ზოგადი პარამეტრების შენახვა</button>
                 </div>
@@ -925,15 +909,26 @@
                 <input type="checkbox" id="prodInStock" checked>
                 <span id="labelProdInStock">✅ მარაგშია (მოხსენით მონიშვნა, თუ პროდუქტი მარაგში არ არის)</span>
             </label>
-            <div class="form-group size-admin" id="prodSizeBox" style="display:none;">
+            <div class="form-group size-admin" id="prodSizeBox">
                 <label id="labelSizeGrid">📏 ზომების ბადე</label>
                 <div class="size-type-row">
                     <label class="size-radio"><input type="radio" name="prodSizeType" value="none" onchange="renderAdminSizeGrid()"> <span id="labelSizeNone">ზომების გარეშე</span></label>
-                    <label class="size-radio" id="prodSizeOptClothing"><input type="radio" name="prodSizeType" value="clothing" onchange="renderAdminSizeGrid()"> <span id="labelSizeClothing">ტანსაცმლის ზომები</span></label>
-                    <label class="size-radio" id="prodSizeOptShoes"><input type="radio" name="prodSizeType" value="shoes" onchange="renderAdminSizeGrid()"> <span id="labelSizeShoes">ფეხსაცმლის ზომები</span></label>
+                    <label class="size-radio"><input type="radio" name="prodSizeType" value="clothing" onchange="renderAdminSizeGrid()"> <span id="labelSizeClothing">ტანსაცმლის ზომები</span></label>
+                    <label class="size-radio"><input type="radio" name="prodSizeType" value="pants" onchange="renderAdminSizeGrid()"> <span id="labelSizePants">შარვალი / ჯინსი</span></label>
+                    <label class="size-radio"><input type="radio" name="prodSizeType" value="shoes" onchange="renderAdminSizeGrid()"> <span id="labelSizeShoes">ფეხსაცმლის ზომები</span></label>
+                    <label class="size-radio"><input type="radio" name="prodSizeType" value="custom" onchange="renderAdminSizeGrid()"> <span id="labelSizeCustom">საკუთარი ზომები</span></label>
                 </div>
                 <div id="prodSizeGrid" class="size-grid" style="display:none;"></div>
-                <div class="size-admin-note" id="prodSizesHint">მონიშნეთ მარაგში არსებული ზომები.</div>
+                <div id="prodSizeOwnRow" style="display:none;">
+                    <input type="text" id="prodSizeOwn" class="size-own" maxlength="300" placeholder="S/M, 48, 50">
+                    <div class="size-admin-note" id="prodSizeOwnHint">საკუთარი ზომები მძიმით (მაგ.: S/M, 48, 50).</div>
+                </div>
+                <div class="size-admin-note" id="prodSizesHint">მონიშნეთ მარაგში არსებული ზომები. მყიდველი მხოლოდ მათ დაინახავს და აირჩევს.</div>
+            </div>
+            <div class="form-group size-admin" id="prodFitBox">
+                <label id="labelFitGrid">✂️ ჭრილი / მორგება (არასავალდებულო)</label>
+                <div id="prodFitGrid" class="size-grid"></div>
+                <div class="size-admin-note" id="prodFitHint">მონიშნეთ ჭრილები, რომელთაგან მყიდველი აირჩევს. თუ არცერთი არ არის მონიშნული — ჭრილი არ ირჩევა.</div>
             </div>
 
             <div class="form-group lang-fields"><label id="labelProdDescModal">აღწერა</label><textarea id="prodDescRu" rows="2" placeholder="RU"></textarea><textarea id="prodDescKa" rows="2" placeholder="KA"></textarea><textarea id="prodDescEn" rows="2" placeholder="EN"></textarea></div>
@@ -1341,8 +1336,9 @@
             delete s.settings.pins;
             if (!Array.isArray(s.products)) s.products = [];
             s.products.forEach(p => { p.name = toLangObj(p.name); p.desc = toLangObj(p.desc); if (!Array.isArray(p.images)) p.images = []; p.inStock = p.inStock !== false;
-                // размерная сетка: тип и отмеченные размеры (старые товары — «Без размеров»)
+                // размерная сетка: тип и отмеченные размеры (старые товары — «Без размеров»); крой — варианты на выбор
                 Object.assign(p, cleanClientSizes(p.sizeType, p.sizes));
+                p.fits = cleanClientFits(p.fits);
             });
             if (!Array.isArray(s.reviews)) s.reviews = [];
             if (!Array.isArray(s.messages)) s.messages = [];
@@ -1379,37 +1375,39 @@
         }
 
         // Размерные сетки (совпадают с сервером: src/sizes.js)
-        const SIZE_GRIDS = { clothing: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL', 'One Size'], shoes: ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46'] };
-        const SIZE_ALIASES = { '3XL': 'XXXL', 'XXXXL': '4XL', 'ONESIZE': 'One Size', 'ONE SIZE': 'One Size', 'OS': 'One Size' };
-        function canonClientSize(v) {
-            const s = String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toUpperCase();
-            const all = SIZE_GRIDS.clothing.concat(SIZE_GRIDS.shoes);
-            return all.find(x => x.toUpperCase() === s) || SIZE_ALIASES[s] || SIZE_ALIASES[s.replace(/ /g, '')] || '';
-        }
+        const SIZE_GRIDS = {
+            clothing: ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'],
+            pants: ['28', '30', '32', '34', '36', '38', 'XS', 'S', 'M', 'L', 'XL', 'XXL'],
+            shoes: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46'],
+            custom: []
+        };
+        const FITS = ['Baggy', 'Slim', 'Regular', 'Oversize', 'Relaxed', 'Straight'];
+        const cleanLabel = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>"'`\\&]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+        const sameOpt = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
         function cleanClientSizes(type, sizes) {
             const sizeType = SIZE_GRIDS[type] ? type : 'none';
             if (sizeType === 'none') return { sizeType, sizes: [] };
-            const want = new Set((Array.isArray(sizes) ? sizes : []).map(canonClientSize).filter(Boolean));
-            return { sizeType, sizes: SIZE_GRIDS[sizeType].filter(x => want.has(x)) };
+            const grid = SIZE_GRIDS[sizeType];
+            const asked = (Array.isArray(sizes) ? sizes : []).map(cleanLabel).filter(Boolean);
+            const std = grid.filter(g => asked.some(a => sameOpt(a, g)));
+            const own = [];
+            asked.forEach(a => { if (!grid.some(g => sameOpt(a, g)) && !own.some(o => sameOpt(o, a))) own.push(a); });
+            return { sizeType, sizes: std.concat(own).slice(0, 40) };
         }
-        // Какие сетки разрешены в магазине: 'clothing' | 'shoes' | 'both'
-        function sizeGridMode() { const m = ((typeof state !== 'undefined' && state && state.settings) || {}).sizeGrids; return m === 'clothing' || m === 'shoes' ? m : 'both'; }
-        // Выбор размера: включён по умолчанию, выключается в настройках. Размер спрашивается только у товаров с сеткой «Одежда»/«Обувь»
-        function sizesOn() { return !!(typeof state !== 'undefined' && state && state.settings && state.settings.sizesEnabled !== false); }
-        function hasSizes(p) {
-            if (!sizesOn() || !p || (p.sizeType !== 'clothing' && p.sizeType !== 'shoes')) return false;
-            const m = sizeGridMode();
-            return m === 'both' || m === p.sizeType;
-        }
+        function cleanClientFits(fits) { const asked = (Array.isArray(fits) ? fits : []).map(cleanLabel); return FITS.filter(f => asked.some(a => sameOpt(a, f))); }
+        const hasSizes = p => !!(p && p.sizeType && p.sizeType !== 'none');
+        const hasFits = p => !!(p && Array.isArray(p.fits) && p.fits.length);
         const selectedSizes = {}; // выбранный покупателем размер на карточке: только в памяти страницы
-        function itemTitle(i) { return getLocalized(i.name) + (i.size ? ' — ' + msg('sizeWord') + ' ' + i.size : ''); }
-        function itemTitleHtml(i) { return esc(getLocalized(i.name)) + (i.size ? ' <strong>(' + esc(msg('sizeWord')) + ' ' + esc(i.size) + ')</strong>' : ''); }
+        const selectedFits = {};  // выбранный крой на карточке: только в памяти страницы
+        function optsText(i) { return [i.size ? msg('sizeWord') + ' ' + i.size : '', i.fit ? msg('fitWord') + ' ' + i.fit : ''].filter(Boolean).join(', '); }
+        function itemTitle(i) { const o = optsText(i); return getLocalized(i.name) + (o ? ' — ' + o : ''); }
+        function itemTitleHtml(i) { const o = optsText(i); return esc(getLocalized(i.name)) + (o ? ' <strong>(' + esc(o) + ')</strong>' : ''); }
 
         let state = loadInitialState();
 
         /* ---------- центральная база: каталог, цены, наличие, настройки, обложка и отзывы — только с сервера ---------- */
         // Ключи настроек, которые общие для всех покупателей (хранятся на сервере). Остальные (Telegram, IBAN из «Настроек») — только на этом устройстве
-        const PUBLIC_SETTING_KEYS = ['siteName', 'logo', 'phone', 'email', 'showDelivery', 'showPayCard', 'showPayCourier', 'showPayCash', 'gateway', 'payGateways', 'bannerDesc', 'delZone', 'delPrice', 'sizesEnabled', 'sizeGrids'];
+        const PUBLIC_SETTING_KEYS = ['siteName', 'logo', 'phone', 'email', 'showDelivery', 'showPayCard', 'showPayCourier', 'showPayCash', 'gateway', 'payGateways', 'bannerDesc', 'delZone', 'delPrice'];
         let SERVER_MODE = false, stateVersion = 0, serverContent = null;
         const cloneJ = x => JSON.parse(JSON.stringify(x == null ? null : x));
         function extractContent(st) {
@@ -2226,18 +2224,15 @@
             cartSizeProblem: 'პროდუქტს „{name}“ არ აქვს არჩეული ზომა ან ზომა ამოიწურა. წაშალეთ კალათიდან და დაამატეთ ხელახლა, ზომის არჩევით.',
             cartSizeProblemGeneric: 'ერთ-ერთი პროდუქტის არჩეული ზომა აღარ არის ხელმისაწვდომი. შეამოწმეთ კალათა და აირჩიეთ ზომა ხელახლა.'
         });
-        Object.assign(MSG.ru, { sizeOff: 'нет в наличии' });
-        Object.assign(MSG.en, { sizeOff: 'out of stock' });
-        Object.assign(MSG.ka, { sizeOff: 'მარაგში არ არის', sizesNone: 'ზომები არ არის მონიშნული', sizesAll: '✓ ყველა / მოხსნა' });
-        Object.assign(TRANSLATIONS.ru, { labelToggleSizes: '📏 Включить выбор размеров', labelSizeGridsMode: 'Размерная сетка магазина',
-            optSizeGridsBoth: 'Одежда и обувь (у каждого товара — своя)', optSizeGridsClothing: 'Только одежда (XXS–XXXL, One Size)', optSizeGridsShoes: 'Только обувь (EU 35–46)',
-            sizesSettingHint: 'Если выключить, магазин работает без размеров. Размеры в наличии отмечаются галочками в карточке каждого товара.' });
-        Object.assign(TRANSLATIONS.en, { labelToggleSizes: '📏 Enable size selection', labelSizeGridsMode: 'Store size grid',
-            optSizeGridsBoth: 'Clothing and shoes (set per product)', optSizeGridsClothing: 'Clothing only (XXS–XXXL, One Size)', optSizeGridsShoes: 'Shoes only (EU 35–46)',
-            sizesSettingHint: 'When off, the store works without sizes. Tick the sizes in stock on each product card.' });
-        Object.assign(TRANSLATIONS.ka, { labelToggleSizes: '📏 ზომის არჩევის ჩართვა', labelSizeGridsMode: 'მაღაზიის ზომების ბადე',
-            optSizeGridsBoth: 'ტანსაცმელი და ფეხსაცმელი (თითოეულ პროდუქტს თავისი)', optSizeGridsClothing: 'მხოლოდ ტანსაცმელი (XXS–XXXL, One Size)', optSizeGridsShoes: 'მხოლოდ ფეხსაცმელი (EU 35–46)',
-            sizesSettingHint: 'გამორთვის შემთხვევაში მაღაზია მუშაობს ზომების გარეშე. მარაგში არსებული ზომები მოინიშნება თითოეული პროდუქტის ბარათში.' });
+        Object.assign(MSG.ru, { fitWord: 'крой', fitLabel: 'Крой:', chooseFit: 'Выберите крой', chooseFitFirst: 'Сначала выберите крой (посадку) на карточке товара' });
+        Object.assign(MSG.en, { fitWord: 'fit', fitLabel: 'Fit:', chooseFit: 'Choose a fit', chooseFitFirst: 'Choose a fit on the product card first' });
+        Object.assign(MSG.ka, { fitWord: 'ჭრილი', fitLabel: 'ჭრილი:', chooseFit: 'აირჩიეთ ჭრილი', chooseFitFirst: 'ჯერ აირჩიეთ ჭრილი პროდუქტის ბარათზე' });
+        Object.assign(TRANSLATIONS.ru, { labelSizePants: 'Брюки / джинсы', labelSizeCustom: 'Свои размеры', prodSizeOwnHint: 'Свои размеры через запятую (например: S/M, 48, 50).',
+            labelFitGrid: '✂️ Крой / посадка (необязательно)', prodFitHint: 'Отметьте варианты кроя, из которых выберет покупатель. Ничего не отмечено — крой не выбирается.' });
+        Object.assign(TRANSLATIONS.en, { labelSizePants: 'Pants / jeans', labelSizeCustom: 'Custom sizes', prodSizeOwnHint: 'Your own sizes, comma-separated (e.g. S/M, 48, 50).',
+            labelFitGrid: '✂️ Fit / style (optional)', prodFitHint: 'Tick the fits the customer can choose from. Nothing ticked — no fit choice.' });
+        Object.assign(TRANSLATIONS.ka, { labelSizePants: 'შარვალი / ჯინსი', labelSizeCustom: 'საკუთარი ზომები', prodSizeOwnHint: 'საკუთარი ზომები მძიმით (მაგ.: S/M, 48, 50).',
+            labelFitGrid: '✂️ ჭრილი / მორგება (არასავალდებულო)', prodFitHint: 'მონიშნეთ ჭრილები, რომელთაგან მყიდველი აირჩევს. თუ არცერთი არ არის მონიშნული — ჭრილი არ ირჩევა.' });
         Object.assign(TRANSLATIONS.ru, { labelSizeGrid: '📏 Размерная сетка', labelSizeNone: 'Без размеров', labelSizeClothing: 'Размеры одежды', labelSizeShoes: 'Размеры обуви',
             prodSizesHint: 'Отметьте галочками размеры, которые есть в наличии. Покупатель увидит и сможет выбрать только их.' });
         Object.assign(TRANSLATIONS.en, { labelSizeGrid: '📏 Size grid', labelSizeNone: 'No sizes', labelSizeClothing: 'Clothing sizes', labelSizeShoes: 'Shoe sizes',
@@ -2831,11 +2826,37 @@
         function persistCart() { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) {} }
         function sizePickerHtml(p, chosen) {
             if (!p.sizes.length) return '<div class="size-picker empty" id="size-picker-' + p.id + '">' + esc(msg('sizesNoneAvail')) + '</div>';
-            const grid = SIZE_GRIDS[p.sizeType] || p.sizes;
             return '<div class="size-picker" id="size-picker-' + p.id + '" role="group" aria-label="' + esc(msg('sizeLabel')) + '"><span class="size-picker-label">' + esc(msg('sizeLabel')) + '</span>' +
-                grid.map(sz => p.sizes.includes(sz)
-                    ? '<button type="button" class="size-chip' + (sz === chosen ? ' selected' : '') + '" data-size="' + esc(sz) + '" aria-pressed="' + (sz === chosen) + '" onclick="selectSize(' + jsNum(p.id) + ', ' + jsArg(sz) + ')">' + esc(sz) + '</button>'
-                    : '<button type="button" class="size-chip off" disabled aria-disabled="true" title="' + esc(sz + ' — ' + msg('sizeOff')) + '" aria-label="' + esc(sz + ' — ' + msg('sizeOff')) + '">' + esc(sz) + '</button>').join('') + '</div>';
+                p.sizes.map(sz => '<button type="button" class="size-chip' + (sz === chosen ? ' selected' : '') + '" data-size="' + esc(sz) + '" aria-pressed="' + (sz === chosen) + '" onclick="selectSize(' + jsNum(p.id) + ', ' + jsArg(sz) + ')">' + esc(sz) + '</button>').join('') + '</div>';
+        }
+        // Крой / посадка — отдельный ряд кнопок под размерами
+        function fitPickerHtml(p, chosen) {
+            return '<div class="size-picker fit-picker" id="fit-picker-' + p.id + '" role="group" aria-label="' + esc(msg('fitLabel')) + '"><span class="size-picker-label">' + esc(msg('fitLabel')) + '</span>' +
+                p.fits.map(f => '<button type="button" class="size-chip' + (f === chosen ? ' selected' : '') + '" data-fit="' + esc(f) + '" aria-pressed="' + (f === chosen) + '" onclick="selectFit(' + jsNum(p.id) + ', ' + jsArg(f) + ')">' + esc(f) + '</button>').join('') + '</div>';
+        }
+        function selectFit(productId, fit) {
+            const p = state.products.find(x => x.id === productId);
+            if (!p || !hasFits(p) || !p.fits.includes(fit)) return;
+            selectedFits[productId] = fit;
+            const box = byId('fit-picker-' + productId);
+            if (box) {
+                box.classList.remove('need-size');
+                box.querySelectorAll('.size-chip').forEach(b => { const on = b.getAttribute('data-fit') === fit; b.classList.toggle('selected', on); b.setAttribute('aria-pressed', String(on)); });
+            }
+            refreshBuyBtn(p);
+        }
+        // Текст кнопки покупки: «Выберите размер» / «Выберите крой» / «Купить»
+        function buyLabelFor(p) {
+            if (hasSizes(p) && p.sizes.length && !selectedSizes[p.id]) return msg('chooseSize');
+            if (hasFits(p) && !selectedFits[p.id]) return msg('chooseFit');
+            return (TRANSLATIONS[currentLang] || TRANSLATIONS.ru).buyBtnText || 'Купить';
+        }
+        function refreshBuyBtn(p) {
+            const btn = byId('buy-btn-' + p.id);
+            if (!btn || btn.disabled) return;
+            const ready = (!hasSizes(p) || !!selectedSizes[p.id]) && (!hasFits(p) || !!selectedFits[p.id]);
+            btn.textContent = buyLabelFor(p);
+            btn.classList.toggle('btn-choose-size', !ready);
         }
         // Выбор размера: меняем только кнопки этой карточки, без перерисовки витрины
         function selectSize(productId, size) {
@@ -2847,8 +2868,7 @@
                 box.classList.remove('need-size');
                 box.querySelectorAll('.size-chip').forEach(b => { const on = b.getAttribute('data-size') === size; b.classList.toggle('selected', on); b.setAttribute('aria-pressed', String(on)); });
             }
-            const btn = byId('buy-btn-' + productId);
-            if (btn && !btn.disabled) { btn.textContent = (TRANSLATIONS[currentLang] || TRANSLATIONS.ru).buyBtnText || 'Купить'; btn.classList.remove('btn-choose-size'); }
+            refreshBuyBtn(p);
         }
         // Позиции корзины — пара «товар + размер». Если админ выключил размеры у товара, размер у позиции больше не учитывается
         function cartLines() {
@@ -2857,14 +2877,16 @@
                 const p = state.products.find(x => x.id === c.id);
                 if (!p || !(c.qty > 0)) return;
                 const size = hasSizes(p) ? String(c.size || '') : '';
-                const key = p.id + '|' + size;
+                const fit = hasFits(p) ? String(c.fit || '') : '';
+                const key = p.id + '|' + size + '|' + fit;
                 if (idx.has(key)) { idx.get(key).qty += c.qty; return; }
-                const l = { p, qty: c.qty, size };
+                const l = { p, qty: c.qty, size, fit };
                 idx.set(key, l); out.push(l);
             });
             return out;
         }
-        const sizeProblem = l => hasSizes(l.p) && (!l.size || !l.p.sizes.includes(l.size));
+        const sizeProblem = l => (hasSizes(l.p) && (!l.size || !l.p.sizes.includes(l.size))) || (hasFits(l.p) && (!l.fit || !l.p.fits.includes(l.fit)));
+        const cartItem = l => Object.assign({ id: l.p.id, qty: l.qty }, l.size ? { size: l.size } : {}, l.fit ? { fit: l.fit } : {});
         function cartTotal() { return cartLines().reduce((s, l) => s + l.p.price * l.qty, 0); }
 
         function addToCart(productId, sizeArg) {
@@ -2883,24 +2905,35 @@
                     return;
                 }
             }
-            const ex = cart.find(x => x.id === productId && String(x.size || '') === size);
-            if (ex) ex.qty += 1; else cart.push(size ? { id: productId, qty: 1, size } : { id: productId, qty: 1 });
-            persistCart(); updateCartUI(); toast(msg('toastAdded') + (size ? ' · ' + msg('sizeWord') + ' ' + size : ''));
+            let fit = '';
+            if (hasFits(prod)) {
+                fit = String(selectedFits[productId] || '');
+                if (!prod.fits.includes(fit)) {
+                    toast(msg('chooseFitFirst'));
+                    const box = byId('fit-picker-' + productId);
+                    if (box) { box.classList.remove('need-size'); void box.offsetWidth; box.classList.add('need-size'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+                    return;
+                }
+            }
+            const ex = cart.find(x => x.id === productId && String(x.size || '') === size && String(x.fit || '') === fit);
+            if (ex) ex.qty += 1; else cart.push(Object.assign({ id: productId, qty: 1 }, size ? { size } : {}, fit ? { fit } : {}));
+            const o = optsText({ size, fit });
+            persistCart(); updateCartUI(); toast(msg('toastAdded') + (o ? ' · ' + o : ''));
         }
-        function changeQty(productId, d, size) {
-            size = String(size || '');
-            const ex = cart.find(x => x.id === productId && String(x.size || '') === size);
+        function changeQty(productId, d, size, fit) {
+            size = String(size || ''); fit = String(fit || '');
+            const ex = cart.find(x => x.id === productId && String(x.size || '') === size && String(x.fit || '') === fit);
             if (!ex) return;
             if (d > 0) { const pr = state.products.find(x => x.id === productId); if (pr && pr.inStock === false) { toast(msg('outOfStock')); return; } }
             ex.qty += d;
             if (ex.qty <= 0) cart = cart.filter(x => x !== ex);
             persistCart(); updateCartUI();
         }
-        function removeFromCart(productId, size) { size = String(size || ''); cart = cart.filter(x => !(x.id === productId && String(x.size || '') === size)); persistCart(); updateCartUI(); }
+        function removeFromCart(productId, size, fit) { size = String(size || ''); fit = String(fit || ''); cart = cart.filter(x => !(x.id === productId && String(x.size || '') === size && String(x.fit || '') === fit)); persistCart(); updateCartUI(); }
 
         function updateCartUI() {
             const lines = cartLines();
-            cart = lines.map(l => (l.size ? { id: l.p.id, qty: l.qty, size: l.size } : { id: l.p.id, qty: l.qty }));
+            cart = lines.map(cartItem);
             byId('cartCount').textContent = lines.reduce((s, l) => s + l.qty, 0);
             const container = byId('cartItemsContainer');
             const totalEl = byId('cartTotalPrice');
@@ -2916,14 +2949,15 @@
                         <div>
                             <div style="font-weight:700; font-size:1rem;">${esc(getLocalized(l.p.name))}${l.p.inStock === false ? '<span class="stock-tag">' + esc(msg('outOfStock')) + '</span>' : ''}${sizeProblem(l) ? '<span class="stock-tag">' + esc(msg(l.size ? 'cartSizeGone' : 'cartSizeMissing')) + '</span>' : ''}</div>
                             ${l.size ? '<div class="cart-size">📏 ' + esc(msg('sizeWord')) + ' ' + esc(l.size) + '</div>' : ''}
+                            ${l.fit ? '<div class="cart-size">✂️ ' + esc(msg('fitWord')) + ' ' + esc(l.fit) + '</div>' : ''}
                             <div style="font-size:0.85rem; color:var(--text-light);">${l.p.price} ₾ × ${l.qty}</div>
                         </div>
                     </div>
                     <div class="qty-box">
-                        <button type="button" class="qty-btn" onclick="changeQty(${jsNum(l.p.id)}, -1, ${jsArg(l.size)})">−</button>
+                        <button type="button" class="qty-btn" onclick="changeQty(${jsNum(l.p.id)}, -1, ${jsArg(l.size)}, ${jsArg(l.fit)})">−</button>
                         <strong>${l.qty}</strong>
-                        <button type="button" class="qty-btn" onclick="changeQty(${jsNum(l.p.id)}, 1, ${jsArg(l.size)})">+</button>
-                        <button type="button" class="btn" style="background:#dc2626; padding:0.3rem 0.6rem; font-size:0.85rem;" onclick="removeFromCart(${jsNum(l.p.id)}, ${jsArg(l.size)})">✕</button>
+                        <button type="button" class="qty-btn" onclick="changeQty(${jsNum(l.p.id)}, 1, ${jsArg(l.size)}, ${jsArg(l.fit)})">+</button>
+                        <button type="button" class="btn" style="background:#dc2626; padding:0.3rem 0.6rem; font-size:0.85rem;" onclick="removeFromCart(${jsNum(l.p.id)}, ${jsArg(l.size)}, ${jsArg(l.fit)})">✕</button>
                     </div>
                 </div>`).join('');
             totalEl.textContent = msg('total') + ': ' + cartTotal() + ' ₾';
@@ -3056,14 +3090,14 @@
                 const r = await srvFetch('/api/v1/orders', {
                     method: 'POST', headers: JSON_HEADERS,
                     // expectedTotalTetri — сумма, которую покупатель видит в корзине; сервер пересчитывает и сверяет её
-                    body: JSON.stringify({ customer: { name, phone, address }, items: lines.map(l => (l.size ? { id: l.p.id, qty: l.qty, size: l.size } : { id: l.p.id, qty: l.qty })), method, lang: currentLang, expectedTotalTetri: lines.reduce((sum, l) => sum + Math.round(l.p.price * 100) * l.qty, 0) })
+                    body: JSON.stringify({ customer: { name, phone, address }, items: lines.map(cartItem), method, lang: currentLang, expectedTotalTetri: lines.reduce((sum, l) => sum + Math.round(l.p.price * 100) * l.qty, 0) })
                 }, 30000);
                 if (!r.ok || !r.data || !r.data.orderId) {
                     const code = r.data && r.data.error;
                     if (code === 'method_unavailable') { await loadServerConfig(true); setupPaymentMethods(); alert(msg('payUnavailable')); }
                     else if (code === 'unknown_product') alert(msg('priceSync'));
                     else if (code === 'out_of_stock') { alert(msg('cartHasOos')); hydrateFromCloud(); }
-                    else if (code === 'size_required' || code === 'size_unavailable') { alert(msg('cartSizeProblemGeneric')); hydrateFromCloud(); }
+                    else if (code === 'size_required' || code === 'size_unavailable' || code === 'fit_required' || code === 'fit_unavailable') { alert(msg('cartSizeProblemGeneric')); hydrateFromCloud(); }
                     else if (code === 'bad_phone') { updatePhoneHint(true); alert(msg('badPhone') + '\n' + phoneHintText()); }
                     else if (code === 'total_mismatch') { alert(msg('priceSync')); hydrateFromCloud(); }
                     else if (code === 'order_too_fast') alert(msg('orderTooFast', { s: 30 }));
@@ -3076,7 +3110,7 @@
                 const pending = d.status === 'pending_payment';
                 const order = {
                     id: d.orderId, name, phone, address,
-                    items: lines.map(l => ({ id: l.p.id, name: l.p.name, price: l.p.price, qty: l.qty, ...(l.size ? { size: l.size } : {}) })),
+                    items: lines.map(l => ({ id: l.p.id, name: l.p.name, price: l.p.price, qty: l.qty, ...(l.size ? { size: l.size } : {}), ...(l.fit ? { fit: l.fit } : {}) })),
                     total: Number(d.totalTetri) / 100, method,
                     status: pending ? 'pending_payment' : 'new', display: pending ? 'pending_payment' : 'new',
                     time: new Date().toLocaleString(), server: true, transfer: d.transfer || null
@@ -3117,7 +3151,7 @@
 
             const order = {
                 id: newOrderId(), name, phone, address,
-                items: lines.map(l => ({ id: l.p.id, name: l.p.name, price: l.p.price, qty: l.qty, ...(l.size ? { size: l.size } : {}) })),
+                items: lines.map(l => ({ id: l.p.id, name: l.p.name, price: l.p.price, qty: l.qty, ...(l.size ? { size: l.size } : {}), ...(l.fit ? { fit: l.fit } : {}) })),
                 total: cartTotal(), method: selectedPaymentType,
                 status: selectedPaymentType === 'api' ? 'pending_payment' : 'new',
                 time: new Date().toLocaleString()
@@ -3128,7 +3162,7 @@
                 try {
                     const res = await fetch(PAYMENT_BACKEND_URL, {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ orderId: order.id, items: order.items.map(i => ({ id: i.id, qty: i.qty, ...(i.size ? { size: i.size } : {}) })), customer: { name, phone, address }, lang: currentLang, gateway: state.settings.gateway })
+                        body: JSON.stringify({ orderId: order.id, items: order.items.map(i => ({ id: i.id, qty: i.qty, ...(i.size ? { size: i.size } : {}), ...(i.fit ? { fit: i.fit } : {}) })), customer: { name, phone, address }, lang: currentLang, gateway: state.settings.gateway })
                     });
                     const data = await res.json();
                     if (!res.ok || !data.redirectUrl) throw new Error('bad response');
@@ -4119,7 +4153,11 @@
                 if (needSize && selectedSizes[p.id] && !p.sizes.includes(selectedSizes[p.id])) delete selectedSizes[p.id];
                 const chosen = needSize ? selectedSizes[p.id] : '';
                 const noSizes = needSize && !p.sizes.length;
-                const buyLabel = needSize && !chosen && !noSizes ? msg('chooseSize') : (t.buyBtnText || 'Купить');
+                const needFit = hasFits(p);
+                if (needFit && selectedFits[p.id] && !p.fits.includes(selectedFits[p.id])) delete selectedFits[p.id];
+                const chosenFit = needFit ? selectedFits[p.id] : '';
+                const notReady = (needSize && !chosen) || (needFit && !chosenFit);
+                const buyLabel = notReady && !noSizes ? buyLabelFor(p) : (t.buyBtnText || 'Купить');
                 return `
                 <div class="product-card${oos ? ' out-of-stock' : ''}">
                     <div class="product-img-container" ontouchstart="handleTouchStart(event)" ontouchend="handleTouchEnd(event, ${jsNum(p.id)})">
@@ -4135,9 +4173,10 @@
                         <div class="product-rating"><span class="stars">${'⭐'.repeat(Math.max(1, Math.round(rating)))}</span><span>(${esc(rating)} / ${esc(p.reviewsCount || 0)} ${esc(msg('reviewsWord'))})</span></div>
                         <div class="product-desc">${esc(getLocalized(p.desc))}</div>
                         ${needSize ? sizePickerHtml(p, chosen) : ''}
+                        ${needFit ? fitPickerHtml(p, chosenFit) : ''}
                         <div class="product-footer">
                             <div class="product-price">${esc(p.price)} ₾</div>
-                            <button type="button" id="buy-btn-${p.id}" class="btn${needSize && !chosen && !noSizes && !oos ? ' btn-choose-size' : ''}"${oos || noSizes ? ' disabled aria-disabled="true" title="' + esc(msg(oos ? 'outOfStock' : 'sizesNoneAvail')) + '"' : ''} onclick="addToCart(${jsNum(p.id)})">${esc(buyLabel)}</button>
+                            <button type="button" id="buy-btn-${p.id}" class="btn${notReady && !noSizes && !oos ? ' btn-choose-size' : ''}"${oos || noSizes ? ' disabled aria-disabled="true" title="' + esc(msg(oos ? 'outOfStock' : 'sizesNoneAvail')) + '"' : ''} onclick="addToCart(${jsNum(p.id)})">${esc(buyLabel)}</button>
                         </div>
                     </div>
                 </div>`;
@@ -4163,9 +4202,6 @@
             byId('settingPhone').value = s.phone || '';
             byId('settingEmail').value = s.email || '';
             byId('settingAdminCard').value = s.adminCard || '';
-            byId('toggleSizesEnabled').checked = s.sizesEnabled !== false;
-            byId('settingSizeGrids').value = sizeGridMode();
-            byId('sizeGridsRow').style.display = s.sizesEnabled !== false ? '' : 'none';
             fillTelegramFields();
             byId('toggleShowDelivery').checked = s.showDelivery !== false;
             [['editBannerDesc', 'bannerDesc'], ['editDelZone', 'delZone'], ['editDelPrice', 'delPrice']].forEach(([id, key]) => {
@@ -4193,7 +4229,7 @@
                     <div class="admin-product-info">
                         <img src="${esc(safeImg(p.images[0]))}" class="admin-product-thumb" alt="">
                         <div>
-                            <strong>${esc(getLocalized(p.name))}</strong>${p.inStock === false ? '<span class="stock-tag">' + esc(msg('outOfStock')) + '</span>' : ''}${hasSizes(p) ? '<span class="size-tag">📏 ' + esc(p.sizes.length ? p.sizes.join(', ') : msg('sizesNone')) + '</span>' : ''}
+                            <strong>${esc(getLocalized(p.name))}</strong>${p.inStock === false ? '<span class="stock-tag">' + esc(msg('outOfStock')) + '</span>' : ''}${hasSizes(p) ? '<span class="size-tag">📏 ' + esc(p.sizes.length ? p.sizes.join(', ') : msg('sizesNone')) + '</span>' : ''}${hasFits(p) ? '<span class="size-tag">✂️ ' + esc(p.fits.join(', ')) + '</span>' : ''}
                             <div style="font-size:0.85rem; color:var(--text-light);">${esc(p.price)} ₾ • ${esc(msg('photos'))}: ${p.images.length}</div>
                         </div>
                     </div>
@@ -4384,45 +4420,44 @@
         }
         function closeProductModal() { byId('productModal').style.display = 'none'; }
 
-        // Размеры в карточке товара (админ): тип сетки + галочки «в наличии». Снятая галочка = «нет в наличии».
-        let modalSizeOrig = { sizeType: 'none', sizes: [] }, modalSizeChecked = new Set();
+        // Размеры и крой в карточке товара (админ). Снятая галочка — размера нет в наличии, покупатель его не увидит.
+        let modalSizeChecked = new Set();
         function openAdminSizes(p) {
-            modalSizeOrig = cleanClientSizes(p && p.sizeType, p && p.sizes);
-            modalSizeChecked = new Set(modalSizeOrig.sizes);
-            const box = byId('prodSizeBox');
-            box.style.display = sizesOn() ? '' : 'none';
-            const m = sizeGridMode();
-            // сетка, выключенная в настройках, скрыта (кроме уже выбранной у этого товара — чтобы не потерять её незаметно)
-            byId('prodSizeOptClothing').style.display = m !== 'shoes' || modalSizeOrig.sizeType === 'clothing' ? '' : 'none';
-            byId('prodSizeOptShoes').style.display = m !== 'clothing' || modalSizeOrig.sizeType === 'shoes' ? '' : 'none';
-            let type = modalSizeOrig.sizeType;
-            if (!p && type === 'none' && sizesOn()) type = m === 'shoes' ? 'shoes' : 'clothing'; // новый товар — сразу сетка магазина
-            if (!p && type !== 'none') SIZE_GRIDS[type].forEach(s => modalSizeChecked.add(s)); // новый товар: все размеры отмечены
-            document.querySelectorAll('input[name="prodSizeType"]').forEach(r => { r.checked = r.value === type; });
+            const cur = cleanClientSizes(p && p.sizeType, p && p.sizes);
+            const grid = SIZE_GRIDS[cur.sizeType] || [];
+            modalSizeChecked = new Set(cur.sizes.filter(s => grid.includes(s)));
+            byId('prodSizeOwn').value = cur.sizes.filter(s => !grid.includes(s)).join(', ');
+            document.querySelectorAll('input[name="prodSizeType"]').forEach(r => { r.checked = r.value === cur.sizeType; });
             renderAdminSizeGrid();
+            const fits = p && Array.isArray(p.fits) ? p.fits : [];
+            byId('prodFitGrid').innerHTML = FITS.map(f => '<label class="size-check"><input type="checkbox" name="prodFit" value="' + esc(f) + '"' + (fits.includes(f) ? ' checked' : '') + '> ' + esc(f) + '</label>').join('');
         }
         function adminSizeType() { const r = document.querySelector('input[name="prodSizeType"]:checked'); return r && SIZE_GRIDS[r.value] ? r.value : 'none'; }
         function renderAdminSizeGrid() {
             const type = adminSizeType();
             const grid = byId('prodSizeGrid');
-            if (type === 'none') { grid.style.display = 'none'; grid.innerHTML = ''; return; }
+            const list = SIZE_GRIDS[type] || [];
+            byId('prodSizeOwnRow').style.display = type === 'none' ? 'none' : '';
+            byId('prodSizesHint').style.display = type === 'none' ? 'none' : '';
+            if (!list.length) { grid.style.display = 'none'; grid.innerHTML = ''; return; }
             grid.style.display = '';
-            grid.innerHTML = SIZE_GRIDS[type].map(sz => '<label class="size-check"><input type="checkbox" value="' + esc(sz) + '"' + (modalSizeChecked.has(sz) ? ' checked' : '') + ' onchange="toggleAdminSize(this)"> ' + esc(sz) + '</label>').join('') +
+            grid.innerHTML = list.map(sz => '<label class="size-check"><input type="checkbox" value="' + esc(sz) + '"' + (modalSizeChecked.has(sz) ? ' checked' : '') + ' onchange="toggleAdminSize(this)"> ' + esc(sz) + '</label>').join('') +
                 '<button type="button" class="btn btn-outline size-all" onclick="toggleAllAdminSizes()">' + esc(msg('sizesAll')) + '</button>';
         }
         function toggleAdminSize(cb) { if (cb.checked) modalSizeChecked.add(cb.value); else modalSizeChecked.delete(cb.value); }
         function toggleAllAdminSizes() {
-            const type = adminSizeType(); if (type === 'none') return;
-            const all = SIZE_GRIDS[type].every(s => modalSizeChecked.has(s));
-            SIZE_GRIDS[type].forEach(s => { if (all) modalSizeChecked.delete(s); else modalSizeChecked.add(s); });
+            const list = SIZE_GRIDS[adminSizeType()] || []; if (!list.length) return;
+            const all = list.every(s => modalSizeChecked.has(s));
+            list.forEach(s => { if (all) modalSizeChecked.delete(s); else modalSizeChecked.add(s); });
             renderAdminSizeGrid();
         }
         function readAdminSizes() {
-            // размеры выключены в настройках — сохраняем то, что уже было у товара (ничего не теряется)
-            if (byId('prodSizeBox').style.display === 'none') return cleanClientSizes(modalSizeOrig.sizeType, modalSizeOrig.sizes);
             const type = adminSizeType();
-            return cleanClientSizes(type, [...modalSizeChecked]);
+            const std = (SIZE_GRIDS[type] || []).filter(s => modalSizeChecked.has(s));
+            const own = byId('prodSizeOwn').value.split(',').map(cleanLabel).filter(Boolean);
+            return cleanClientSizes(type, std.concat(own));
         }
+        function readAdminFits() { return cleanClientFits([...document.querySelectorAll('input[name="prodFit"]:checked')].map(x => x.value)); }
 
         function saveProduct() {
             if (!requireAccess('productsTab')) return;
@@ -4433,14 +4468,15 @@
             const images = currentModalImages.length ? [...currentModalImages] : [FALLBACK_IMG];
             const inStock = byId('prodInStock').checked;
             const { sizeType, sizes } = readAdminSizes();
+            const fits = readAdminFits();
             if (sizeType !== 'none' && !sizes.length && !confirm(msg('sizesNoneConfirm'))) return;
             const id = byId('editProductId').value;
             if (id) {
                 const p = state.products.find(x => x.id == id);
-                if (p) { p.name = name; p.desc = desc; p.price = price; p.images = images; p.inStock = inStock; p.sizeType = sizeType; p.sizes = sizes; }
+                if (p) { p.name = name; p.desc = desc; p.price = price; p.images = images; p.inStock = inStock; p.sizeType = sizeType; p.sizes = sizes; p.fits = fits; }
             } else {
                 const newId = state.products.reduce((m, x) => Math.max(m, x.id), 0) + 1;
-                state.products.push({ id: newId, name, price, desc, images, rating: 5, reviewsCount: 0, inStock, sizeType, sizes });
+                state.products.push({ id: newId, name, price, desc, images, rating: 5, reviewsCount: 0, inStock, sizeType, sizes, fits });
             }
             saveData(); closeProductModal();
         }
@@ -4486,8 +4522,6 @@
             s.phone = byId('settingPhone').value.trim();
             s.email = byId('settingEmail').value.trim();
             s.adminCard = byId('settingAdminCard').value.trim();
-            s.sizesEnabled = byId('toggleSizesEnabled').checked;
-            s.sizeGrids = ['clothing', 'shoes', 'both'].includes(byId('settingSizeGrids').value) ? byId('settingSizeGrids').value : 'both';
             saveData(); fillAdminForms(); alert(msg('saved'));
         }
 

@@ -1,61 +1,66 @@
 'use strict';
 /**
- * Размерные сетки товаров (одежда и обувь).
+ * Размеры и крой (посадка) товаров. Хранятся вместе с товаром (центральная база содержимого сайта),
+ * покупатель выбирает только из того, что отметил админ.
  *
- * Как устроено:
- *  - в настройках магазина: sizesEnabled (вкл/выкл, по умолчанию включено) и sizeGrids ('clothing' | 'shoes' | 'both');
- *  - у товара: sizeType ('none' | 'clothing' | 'shoes') и sizes — размеры, которые админ отметил как «в наличии».
- *    Размер без галочки = «нет в наличии»: покупатель видит его неактивным и выбрать не может.
- *  - Пока размеры выключены в настройках, магазин работает как раньше (без выбора размера), а отмеченные
- *    у товаров размеры просто сохраняются — после включения ничего не нужно отмечать заново.
+ *  sizeType — группа размеров товара: 'none' (размер не нужен) | 'clothing' | 'pants' | 'shoes' | 'custom' (только свои)
+ *  sizes    — размеры в наличии: отмеченные стандартные + свои (например «S/M», «48»)
+ *  fits     — варианты кроя/посадки на выбор покупателю (пусто — крой не выбирается)
  */
 const SIZE_GRIDS = Object.freeze({
-  clothing: Object.freeze(['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL', 'One Size']),
-  shoes: Object.freeze(['35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46'])
+  clothing: Object.freeze(['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']),
+  pants: Object.freeze(['28', '30', '32', '34', '36', '38', 'XS', 'S', 'M', 'L', 'XL', 'XXL']),
+  shoes: Object.freeze(['36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46']),
+  custom: Object.freeze([])
 });
-const SIZE_TYPES = ['none', 'clothing', 'shoes'];
-const GRID_MODES = ['clothing', 'shoes', 'both'];
-// Старые обозначения (прежние версии сайта и разные написания) → стандартные
-const ALIASES = { '3XL': 'XXXL', 'XXXXL': '4XL', ONESIZE: 'One Size', 'ONE SIZE': 'One Size', OS: 'One Size' };
-const CANON = new Map();
-for (const s of [...SIZE_GRIDS.clothing, ...SIZE_GRIDS.shoes]) CANON.set(s.toUpperCase(), s);
-for (const [k, v] of Object.entries(ALIASES)) CANON.set(k, v);
+const SIZE_TYPES = ['none', 'clothing', 'pants', 'shoes', 'custom'];
+const FITS = Object.freeze(['Baggy', 'Slim', 'Regular', 'Oversize', 'Relaxed', 'Straight']);
+const MAX_LABEL = 16;
+const MAX_SIZES = 40;
 
-/** Стандартное написание размера или '' (неизвестный) */
-function canonSize(v) {
-  const s = String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toUpperCase();
-  return CANON.get(s) || CANON.get(s.replace(/ /g, '')) || '';
+// Свой размер: короткая строка без управляющих символов и символов разметки
+function cleanLabel(v) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>"'`\\&]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_LABEL);
 }
+const same = (a, b) => a.toUpperCase() === b.toUpperCase();
 
-/** Приводит тип сетки и список размеров к допустимому виду (порядок — как в стандартной сетке) */
+/** Группа размеров и список размеров товара: стандартные — в порядке сетки, затем свои */
 function cleanSizes(type, sizes) {
-  const sizeType = SIZE_GRIDS[type] ? type : 'none';
+  const sizeType = SIZE_TYPES.includes(type) ? type : 'none';
   if (sizeType === 'none') return { sizeType, sizes: [] };
-  const want = new Set((Array.isArray(sizes) ? sizes : []).map(canonSize).filter(Boolean));
-  return { sizeType, sizes: SIZE_GRIDS[sizeType].filter(s => want.has(s)) };
+  const grid = SIZE_GRIDS[sizeType];
+  const asked = (Array.isArray(sizes) ? sizes : []).map(cleanLabel).filter(Boolean);
+  const std = grid.filter(g => asked.some(a => same(a, g)));
+  const own = [];
+  for (const a of asked) if (!grid.some(g => same(a, g)) && !own.some(o => same(o, a))) own.push(a);
+  return { sizeType, sizes: [...std, ...own].slice(0, MAX_SIZES) };
 }
 
-/** Настройки размеров магазина */
-const cleanSizesEnabled = v => v !== false; // по умолчанию включено; выключается тумблером в админке
-const cleanSizeGrids = v => (GRID_MODES.includes(v) ? v : 'both');
-
-/** Нужно ли покупателю выбирать размер у этого товара при текущих настройках магазина */
-function productHasSizes(product, settings) {
-  const s = settings && typeof settings === 'object' ? settings : {};
-  if (s.sizesEnabled === false || !product) return false;
-  const t = product.sizeType;
-  if (t !== 'clothing' && t !== 'shoes') return false;
-  const mode = cleanSizeGrids(s.sizeGrids);
-  return mode === 'both' || mode === t;
+/** Варианты кроя товара (только из стандартного списка, в его порядке) */
+function cleanFits(fits) {
+  const asked = (Array.isArray(fits) ? fits : []).map(cleanLabel);
+  return FITS.filter(f => asked.some(a => same(a, f)));
 }
 
-/** Размер из заказа: пустая строка или одно из стандартных значений; иначе null (ошибка) */
-function cleanOrderSize(v) {
-  const raw = String(v == null ? '' : v).trim();
-  if (!raw) return '';
-  return canonSize(raw) || null;
+/** Размер/крой из заказа: '' (не указан), строка или null (недопустимое значение) */
+function cleanOrderOption(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  if (s.length > MAX_LABEL || /[\u0000-\u001f\u007f<>"'`\\&]/.test(s)) return null;
+  return s;
 }
+const cleanOrderSize = cleanOrderOption;
+/** Значение из списка товара без учёта регистра (возвращает написание из списка) или '' */
+const pickOption = (list, v) => (Array.isArray(list) && v ? list.find(x => same(String(x), v)) || '' : '');
+
 const SIZE_WORD = { ru: 'размер', ka: 'ზომა', en: 'size' };
-const withSize = (name, size, lang = 'ru') => (size ? `${name} (${SIZE_WORD[lang] || SIZE_WORD.ru} ${size})` : name);
+const FIT_WORD = { ru: 'крой', ka: 'ჭრილი', en: 'fit' };
+/** «Название (размер M, крой Slim)» — для банка и уведомлений */
+const withSize = (name, size, lang = 'ru', fit = '') => {
+  const parts = [];
+  if (size) parts.push(`${SIZE_WORD[lang] || SIZE_WORD.ru} ${size}`);
+  if (fit) parts.push(`${FIT_WORD[lang] || FIT_WORD.ru} ${fit}`);
+  return parts.length ? `${name} (${parts.join(', ')})` : name;
+};
 
-module.exports = { SIZE_GRIDS, SIZE_TYPES, GRID_MODES, canonSize, cleanSizes, cleanSizesEnabled, cleanSizeGrids, productHasSizes, cleanOrderSize, withSize, SIZE_WORD };
+module.exports = { SIZE_GRIDS, SIZE_TYPES, FITS, cleanLabel, cleanSizes, cleanFits, cleanOrderSize, cleanOrderOption, pickOption, withSize, SIZE_WORD, FIT_WORD };

@@ -9,7 +9,6 @@
  */
 const LANGS = [['ru', 'RU'], ['ka', 'KA'], ['en', 'EN']];
 
-const { productHasSizes, SIZE_GRIDS } = require('./sizes');
 const oneLine = s => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
 const loc = (v, l) => (v && typeof v === 'object' ? oneLine(v[l]) : l === 'ru' ? oneLine(v) : '');
 const langLines = (v, indent = '') => LANGS.map(([l, L]) => (loc(v, l) ? `${indent}- ${L}: ${loc(v, l)}` : '')).filter(Boolean).join('\n');
@@ -69,14 +68,13 @@ function buildKnowledge(state, staticMd, methods = null) {
     out.push(`\n### ${title} — ${price} ₾`);
     out.push(langLines(p.name, 'Название ').replace(/^Название - /gm, 'Название '));
     out.push('Наличие: ' + (p.inStock === false ? 'нет в наличии (временно отсутствует, заказать сейчас нельзя)' : 'в наличии'));
-    if (productHasSizes(p, s)) {
-      const kind = p.sizeType === 'clothing' ? 'одежды' : 'обуви (EU)';
+    const SIZE_KIND = { clothing: 'одежды', pants: 'брюк/джинсов', shoes: 'обуви, EU', custom: 'свои' };
+    if (SIZE_KIND[p.sizeType]) {
       const list = Array.isArray(p.sizes) ? p.sizes.map(oneLine).filter(Boolean) : [];
-      out.push(`Размеры (${kind}) в наличии: ` + (list.length ? list.join(', ') : 'нет (ни одного размера сейчас нет в наличии)'));
-      const missing = (SIZE_GRIDS[p.sizeType] || []).filter(x => !list.includes(x));
-      if (list.length && missing.length) out.push('Нет в наличии размеров: ' + missing.join(', '));
-      out.push('При заказе покупатель обязательно выбирает размер из имеющихся.');
+      out.push(`Размеры (${SIZE_KIND[p.sizeType]}) в наличии: ` + (list.length ? list.join(', ') : 'нет (ни одного размера сейчас нет в наличии)'));
+      out.push('При заказе покупатель выбирает размер из имеющихся; других размеров нет.');
     }
+    if (Array.isArray(p.fits) && p.fits.length) out.push('Крой / посадка на выбор: ' + p.fits.map(oneLine).join(', '));
     const desc = langLines(p.desc);
     if (desc) out.push('Описание:\n' + desc);
   });
