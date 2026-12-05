@@ -68,13 +68,13 @@ function buildKnowledge(state, staticMd, methods = null) {
     out.push(`\n### ${title} — ${price} ₾`);
     out.push(langLines(p.name, 'Название ').replace(/^Название - /gm, 'Название '));
     out.push('Наличие: ' + (p.inStock === false ? 'нет в наличии (временно отсутствует, заказать сейчас нельзя)' : 'в наличии'));
-    const SIZE_KIND = { clothing: 'одежды', pants: 'брюк/джинсов', shoes: 'обуви, EU', custom: 'свои' };
+    const SIZE_KIND = { clothing: 'одежды', pants: 'брюк / джинсов', shoes: 'обуви, EU', custom: 'свои' };
     if (SIZE_KIND[p.sizeType]) {
       const list = Array.isArray(p.sizes) ? p.sizes.map(oneLine).filter(Boolean) : [];
       out.push(`Размеры (${SIZE_KIND[p.sizeType]}) в наличии: ` + (list.length ? list.join(', ') : 'нет (ни одного размера сейчас нет в наличии)'));
-      out.push('При заказе покупатель выбирает размер из имеющихся; других размеров нет.');
     }
-    if (Array.isArray(p.fits) && p.fits.length) out.push('Крой / посадка на выбор: ' + p.fits.map(oneLine).join(', '));
+    const fits = Array.isArray(p.fits) ? p.fits.map(oneLine).filter(Boolean) : [];
+    if (fits.length) out.push('Крой / посадка на выбор: ' + fits.join(', '));
     const desc = langLines(p.desc);
     if (desc) out.push('Описание:\n' + desc);
   });

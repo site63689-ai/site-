@@ -45,7 +45,7 @@ function cleanProduct(p) {
     inStock: p.inStock !== false,
     // размерная сетка: 'none' | 'clothing' | 'pants' | 'shoes' | 'custom' и размеры, отмеченные админом как имеющиеся в наличии
     ...cleanSizes(p.sizeType, p.sizes),
-    // крой / посадка на выбор покупателю (пусто — не выбирается)
+    // крой / посадка (Baggy, Slim, …): пусто — у товара нет выбора кроя
     fits: cleanFits(p.fits)
   };
 }

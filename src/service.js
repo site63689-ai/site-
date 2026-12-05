@@ -8,7 +8,7 @@ const { HttpError, clean, digits, nowIso } = require('./util');
 const { analyzeMessage } = require('./analysis');
 const { upsertProducts } = require('./seed');
 const { makeBankTransfer } = require('./bank-transfer');
-const { cleanOrderSize, cleanOrderOption, pickOption } = require('./sizes');
+const { cleanOrderSize, cleanOrderFit, hasSizeGrid, hasFits } = require('./sizes');
 
 const LANGS = ['ru', 'ka', 'en'];
 const OFFLINE_METHODS = ['courier', 'cash'];
@@ -167,7 +167,7 @@ function makeService({ db, cfg, payments, telegram, live = null, onOrderEvent = 
       const id = Number(it && it.id);
       const qty = Number(it && it.qty);
       const size = cleanOrderSize(it && it.size);
-      const fit = cleanOrderOption(it && it.fit);
+      const fit = cleanOrderFit(it && it.fit);
       if (!Number.isInteger(id) || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY || size === null || fit === null) throw new HttpError(400, 'bad_items', 'Invalid item');
       const key = id + '|' + size + '|' + fit;
       const prev = merged.get(key);
@@ -219,24 +219,18 @@ function makeService({ db, cfg, payments, telegram, live = null, onOrderEvent = 
       const lp = liveProducts && liveProducts.get(id);
       if (p.in_stock === 0 || (lp && lp.inStock === false)) throw new HttpError(409, 'out_of_stock', `Product ${id} is out of stock`);
       // Размер: у товара с размерной сеткой обязателен и должен быть среди отмеченных админом; у товара без сетки — не нужен
-      // Крой (посадка): если у товара есть варианты — обязателен и должен быть из них; иначе не нужен
       let size = askedSize;
       let fit = askedFit;
       if (lp) {
-        const hasGrid = !!lp.sizeType && lp.sizeType !== 'none';
+        const hasGrid = hasSizeGrid(lp);
         if (hasGrid && !size) throw new HttpError(400, 'size_required', `Choose a size for product ${id}`);
-        if (hasGrid) {
-          const found = pickOption(lp.sizes, size);
-          if (!found) throw new HttpError(409, 'size_unavailable', `Size ${size} of product ${id} is not available`);
-          size = found;
-        } else size = '';
-        const fits = Array.isArray(lp.fits) ? lp.fits : [];
-        if (fits.length) {
-          if (!fit) throw new HttpError(400, 'fit_required', `Choose a fit for product ${id}`);
-          const foundFit = pickOption(fits, fit);
-          if (!foundFit) throw new HttpError(409, 'fit_unavailable', `Fit ${fit} of product ${id} is not available`);
-          fit = foundFit;
-        } else fit = '';
+        if (hasGrid && !(Array.isArray(lp.sizes) && lp.sizes.includes(size))) throw new HttpError(409, 'size_unavailable', `Size ${size} of product ${id} is not available`);
+        if (!hasGrid) size = '';
+        // Крой: у товара с вариантами кроя обязателен и должен быть среди отмеченных админом; у товара без кроя — не нужен
+        const withFits = hasFits(lp);
+        if (withFits && !fit) throw new HttpError(400, 'fit_required', `Choose a fit for product ${id}`);
+        if (withFits && !lp.fits.includes(fit)) throw new HttpError(409, 'fit_unavailable', `Fit ${fit} of product ${id} is not available`);
+        if (!withFits) fit = '';
       }
       const key = id + '|' + size + '|' + fit;
       const line = lines.get(key);

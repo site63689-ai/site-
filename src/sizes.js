@@ -1,61 +1,76 @@
 'use strict';
 /**
- * Размеры и крой (посадка) товаров. Хранятся вместе с товаром (центральная база содержимого сайта),
- * покупатель выбирает только из того, что отметил админ.
- *
- *  sizeType — группа размеров товара: 'none' (размер не нужен) | 'clothing' | 'pants' | 'shoes' | 'custom' (только свои)
- *  sizes    — размеры в наличии: отмеченные стандартные + свои (например «S/M», «48»)
- *  fits     — варианты кроя/посадки на выбор покупателю (пусто — крой не выбирается)
+ * Размерные сетки и крой (посадка) товаров. Тип сетки, отмеченные админом размеры и варианты кроя
+ * хранятся вместе с товаром (центральная база содержимого сайта), покупатель выбирает только из отмеченных.
+ *   sizeType: 'none' | 'clothing' | 'pants' | 'shoes' | 'custom'
+ *   sizes:    отмеченные размеры (для 'custom' — свои значения, заданные админом)
+ *   fits:     отмеченные варианты кроя (пусто — у товара нет выбора кроя)
  */
 const SIZE_GRIDS = Object.freeze({
   clothing: Object.freeze(['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']),
   pants: Object.freeze(['28', '30', '32', '34', '36', '38', 'XS', 'S', 'M', 'L', 'XL', 'XXL']),
-  shoes: Object.freeze(['36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46']),
-  custom: Object.freeze([])
+  shoes: Object.freeze(['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'])
 });
 const SIZE_TYPES = ['none', 'clothing', 'pants', 'shoes', 'custom'];
 const FITS = Object.freeze(['Baggy', 'Slim', 'Regular', 'Oversize', 'Relaxed', 'Straight']);
-const MAX_LABEL = 16;
-const MAX_SIZES = 40;
+const MAX_CUSTOM_SIZES = 30;
+const SIZE_RE = /^[\p{L}\p{N}][\p{L}\p{N} .,/+\-½]{0,19}$/u;
 
-// Свой размер: короткая строка без управляющих символов и символов разметки
-function cleanLabel(v) {
-  return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>"'`\\&]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_LABEL);
+/** Одно значение размера: обрезка пробелов, верхний регистр, только безопасные символы; иначе '' */
+function normSize(v) {
+  const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase();
+  return SIZE_RE.test(s) ? s : '';
 }
-const same = (a, b) => a.toUpperCase() === b.toUpperCase();
-
-/** Группа размеров и список размеров товара: стандартные — в порядке сетки, затем свои */
-function cleanSizes(type, sizes) {
-  const sizeType = SIZE_TYPES.includes(type) ? type : 'none';
-  if (sizeType === 'none') return { sizeType, sizes: [] };
-  const grid = SIZE_GRIDS[sizeType];
-  const asked = (Array.isArray(sizes) ? sizes : []).map(cleanLabel).filter(Boolean);
-  const std = grid.filter(g => asked.some(a => same(a, g)));
-  const own = [];
-  for (const a of asked) if (!grid.some(g => same(a, g)) && !own.some(o => same(o, a))) own.push(a);
-  return { sizeType, sizes: [...std, ...own].slice(0, MAX_SIZES) };
-}
-
-/** Варианты кроя товара (только из стандартного списка, в его порядке) */
-function cleanFits(fits) {
-  const asked = (Array.isArray(fits) ? fits : []).map(cleanLabel);
-  return FITS.filter(f => asked.some(a => same(a, f)));
-}
-
-/** Размер/крой из заказа: '' (не указан), строка или null (недопустимое значение) */
-function cleanOrderOption(v) {
-  const s = String(v == null ? '' : v).trim();
-  if (!s) return '';
-  if (s.length > MAX_LABEL || /[\u0000-\u001f\u007f<>"'`\\&]/.test(s)) return null;
+// старые записи: «3XL» → «XXXL», размер обуви без «EU» → «EU 40»
+const ALIASES = { '3XL': 'XXXL', '2XL': 'XXL' };
+function normGridSize(type, v) {
+  let s = normSize(v);
+  if (ALIASES[s]) s = ALIASES[s];
+  if (type === 'shoes' && /^\d{2}$/.test(s)) s = 'EU ' + s;
+  if (type === 'shoes') s = s.replace(/^EU\s*/, 'EU ');
   return s;
 }
-const cleanOrderSize = cleanOrderOption;
-/** Значение из списка товара без учёта регистра (возвращает написание из списка) или '' */
-const pickOption = (list, v) => (Array.isArray(list) && v ? list.find(x => same(String(x), v)) || '' : '');
 
+/** Приводит тип сетки и список размеров к допустимому виду (порядок — как в стандартной сетке) */
+function cleanSizes(type, sizes) {
+  const sizeType = SIZE_TYPES.includes(type) ? type : 'none';
+  const list = Array.isArray(sizes) ? sizes : [];
+  if (sizeType === 'none') return { sizeType, sizes: [] };
+  if (sizeType === 'custom') {
+    const out = [];
+    const seen = new Set();
+    for (const v of list) {
+      const s = normSize(v);
+      if (s && !seen.has(s)) { seen.add(s); out.push(s); }
+      if (out.length >= MAX_CUSTOM_SIZES) break;
+    }
+    return { sizeType, sizes: out };
+  }
+  const want = new Set(list.map(s => normGridSize(sizeType, s)));
+  return { sizeType, sizes: SIZE_GRIDS[sizeType].filter(s => want.has(s)) };
+}
+/** Отмеченные варианты кроя (порядок — как в стандартном списке) */
+function cleanFits(fits) {
+  const want = new Set((Array.isArray(fits) ? fits : []).map(f => String(f == null ? '' : f).trim().toLowerCase()));
+  return FITS.filter(f => want.has(f.toLowerCase()));
+}
+const hasSizeGrid = p => !!(p && SIZE_TYPES.includes(p.sizeType) && p.sizeType !== 'none');
+const hasFits = p => !!(p && Array.isArray(p.fits) && p.fits.length);
+
+/** Размер из заказа: пустая строка или безопасное значение; иначе null (ошибка) */
+function cleanOrderSize(v) {
+  if (v == null || String(v).trim() === '') return '';
+  const s = normSize(v);
+  return s || null;
+}
+/** Крой из заказа: пустая строка или одно из стандартных значений; иначе null (ошибка) */
+function cleanOrderFit(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase();
+  if (!s) return '';
+  return FITS.find(f => f.toLowerCase() === s) || null;
+}
 const SIZE_WORD = { ru: 'размер', ka: 'ზომა', en: 'size' };
-const FIT_WORD = { ru: 'крой', ka: 'ჭრილი', en: 'fit' };
-/** «Название (размер M, крой Slim)» — для банка и уведомлений */
+const FIT_WORD = { ru: 'крой', ka: 'მორგება', en: 'fit' };
 const withSize = (name, size, lang = 'ru', fit = '') => {
   const parts = [];
   if (size) parts.push(`${SIZE_WORD[lang] || SIZE_WORD.ru} ${size}`);
@@ -63,4 +78,4 @@ const withSize = (name, size, lang = 'ru', fit = '') => {
   return parts.length ? `${name} (${parts.join(', ')})` : name;
 };
 
-module.exports = { SIZE_GRIDS, SIZE_TYPES, FITS, cleanLabel, cleanSizes, cleanFits, cleanOrderSize, cleanOrderOption, pickOption, withSize, SIZE_WORD, FIT_WORD };
+module.exports = { SIZE_GRIDS, SIZE_TYPES, FITS, cleanSizes, cleanFits, hasSizeGrid, hasFits, cleanOrderSize, cleanOrderFit, withSize, SIZE_WORD, FIT_WORD };
