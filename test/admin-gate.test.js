@@ -221,3 +221,16 @@ test('знаки доллара в отзыве, товаре и названи�
     }
   } finally { t.close(); }
 });
+
+test('поток отзывов не мешает администратору сохранять: у чтения содержимого свой лимит', async () => {
+  const t = await start({}, { seed: REVIEWS });
+  try {
+    const api = t.cfg.adminPath + '/api', h = { 'X-Access-Key': TOKEN, Authorization: 'Bearer ' + TOKEN, 'X-Forwarded-For': '10.9.9.9' };
+    for (let i = 0; i < 60; i++) assert.equal((await t.call('GET', api + '/state?sections=reviews', h)).status, 200, 'обновление ' + i);
+    assert.equal((await t.call('GET', api + '/session', h)).status, 200, 'остальные запросы панели не заблокированы');
+    // но и этот лимит есть: перебирать токен бесконечно нельзя
+    const bad = { 'X-Access-Key': 'wrong-token-0123456789', 'X-Forwarded-For': '10.9.9.8' }, codes = new Set();
+    for (let i = 0; i < 245; i++) codes.add((await t.call('GET', api + '/state', bad)).status);
+    assert.deepEqual([...codes].sort(), [404, 429]);
+  } finally { t.close(); }
+});
