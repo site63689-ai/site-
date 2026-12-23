@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>404</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; }
+        body { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem; background: #f5f5f7; color: #1d1d1f; font: 400 1.0625rem/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        form { width: 100%; max-width: 20rem; text-align: center; }
+        h1 { margin-bottom: 1.5rem; font-size: 1.25rem; font-weight: 600; }
+        input, button { width: 100%; min-height: 2.9rem; border-radius: 0.9rem; font: inherit; }
+        input { padding: 0 1rem; border: 1px solid #d2d2d7; background: #fff; text-align: center; outline: none; }
+        input:focus-visible { border-color: #0071e3; box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.18); }
+        button { margin-top: 0.75rem; border: 0; background: #0071e3; color: #fff; font-weight: 500; cursor: pointer; }
+        button:focus-visible { outline: 3px solid rgba(0, 113, 227, 0.4); outline-offset: 2px; }
+        button:disabled { opacity: 0.5; cursor: default; }
+        p { min-height: 1.5rem; margin-top: 0.75rem; color: #b3261e; font-size: 0.9375rem; }
+    </style>
+</head>
+<body>
+    <!-- Эту страницу сервер отдаёт с кодом 404. Содержимое панели приходит только в ответ на запрос с верным токеном. -->
+    <form id="f" autocomplete="off">
+        <h1>404 — Not Found</h1>
+        <input id="k" type="password" autocomplete="off" spellcheck="false" aria-label="Key" autofocus>
+        <button id="b" type="submit" aria-label="Continue">→</button>
+        <p id="m" role="alert"></p>
+    </form>
+    <script>
+        (function () {
+            const form = document.getElementById('f'), input = document.getElementById('k'), button = document.getElementById('b'), note = document.getElementById('m');
+            form.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const key = input.value.trim();
+                if (!key || button.disabled) return;
+                button.disabled = true; note.textContent = '';
+                try {
+                    // токен уходит только в заголовке; в адрес, куки и память браузера он не попадает
+                    const res = await fetch(location.pathname, { headers: { 'X-Access-Key': key }, cache: 'no-store', credentials: 'omit' });
+                    if (res.ok) {
+                        const html = await res.text();
+                        window.__access = { key: key, role: res.headers.get('X-Access-Role') || '' };
+                        document.open(); document.write(html); document.close();
+                        return;
+                    }
+                    note.textContent = res.status === 429 ? '429 — wait a minute' : '404';
+                } catch (err) { note.textContent = /ISO-8859|ByteString/i.test(String(err)) ? '404' : 'Network error'; }
+                input.value = ''; button.disabled = false; input.focus();
+            });
+        })();
+    </script>
+</body>
+</html>

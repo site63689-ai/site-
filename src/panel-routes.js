@@ -2,12 +2,13 @@
 /**
  * Маршруты режима «панель»: первичная настройка, просмотр состояния ключей (без значений),
  * сохранение ключей, импорт из переменных окружения, смена мастер-пароля.
- * Каждый защищённый маршрут (кроме setup и mode) проходит requireAdmin, который проверяет мастер-пароль В КАЖДОМ запросе.
+ * Все маршруты лежат под скрытым адресом и требуют токен доступа (admin.* в app.js, см. admin-gate.js).
+ * Сверх того каждый маршрут, кроме setup и mode, проходит requireAdmin: он проверяет мастер-пароль В КАЖДОМ запросе.
  */
 const { SECRETS, GROUPS, BY_NAME } = require('./secrets/schema');
 const { HttpError } = require('./util');
 
-function registerPanelRoutes({ app, express, wrap, panel, requireAdmin, adminAuth, limitStrict, limitLoose }) {
+function registerPanelRoutes({ admin, express, wrap, panel, requireAdmin, limitStrict }) {
   const { auth, store, runtime, env } = panel;
   const json = express.json({ limit: '20kb' });
   const stored = () => store.all();
@@ -24,10 +25,10 @@ function registerPanelRoutes({ app, express, wrap, panel, requireAdmin, adminAut
   };
   const assertUnlocked = () => { if (store.locked) throw new HttpError(503, 'secrets_locked', 'Хранилище секретов заблокировано: ключ шифрования не подходит к данным. Верните прежний SECRETS_KEY или файл secrets.key'); };
 
-  // Публично: нужен ли первичный ввод мастер-пароля (никаких секретов)
-  app.get('/api/v1/admin/mode', limitLoose, (req, res) => res.json({ mode: 'panel', setupRequired: !store.hasMaster(), locked: store.locked }));
+  // Нужен ли первичный ввод мастер-пароля (никаких секретов)
+  admin.get('/mode', (req, res) => res.json({ mode: 'panel', setupRequired: !store.hasMaster(), locked: store.locked }));
 
-  app.post('/api/v1/admin/setup', limitStrict, json, wrap(async (req, res) => {
+  admin.post('/setup', limitStrict, json, wrap(async (req, res) => {
     assertUnlocked();
     const b = req.body || {};
     let r;
@@ -39,9 +40,9 @@ function registerPanelRoutes({ app, express, wrap, panel, requireAdmin, adminAut
     return res.status(403).json({ error: 'bad_code' });
   }));
 
-  app.get('/api/v1/admin/secrets', adminAuth, requireAdmin, (req, res) => res.json(view()));
+  admin.get('/secrets', requireAdmin, (req, res) => res.json(view()));
 
-  app.put('/api/v1/admin/secrets', adminAuth, requireAdmin, json, wrap(async (req, res) => {
+  admin.put('/secrets', requireAdmin, json, wrap(async (req, res) => {
     assertUnlocked();
     const changes = req.body && req.body.changes;
     if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw new HttpError(400, 'bad_request', 'Ожидается объект changes');
@@ -67,7 +68,7 @@ function registerPanelRoutes({ app, express, wrap, panel, requireAdmin, adminAut
   }));
 
   // Перенос ключей из переменных окружения Railway в панель (чтобы не вводить заново)
-  app.post('/api/v1/admin/secrets/import-env', adminAuth, requireAdmin, wrap(async (req, res) => {
+  admin.post('/secrets/import-env', requireAdmin, wrap(async (req, res) => {
     assertUnlocked();
     const have = stored(), changes = {}, skipped = [];
     for (const def of SECRETS) {
@@ -83,13 +84,13 @@ function registerPanelRoutes({ app, express, wrap, panel, requireAdmin, adminAut
   }));
 
   // Проверка Telegram с сервера: токен и Chat ID берутся из хранилища, в ответе их нет
-  app.post('/api/v1/admin/telegram/test', adminAuth, requireAdmin, wrap(async (req, res) => {
+  admin.post('/telegram/test', requireAdmin, wrap(async (req, res) => {
     if (!runtime.telegram.enabled) return res.status(409).json({ error: 'telegram_not_configured' });
     res.json({ ok: await runtime.telegram.send('🔔 Проверка: уведомления с сервера работают') });
   }));
 
   // Смена мастер-пароля (текущий уже проверен requireAdmin)
-  app.post('/api/v1/admin/password', adminAuth, requireAdmin, json, wrap(async (req, res) => {
+  admin.post('/password', requireAdmin, json, wrap(async (req, res) => {
     assertUnlocked();
     try { await store.setMaster(req.body && req.body.newPassword); }
     catch (e) { if (e.code === 'weak_password') return res.status(400).json({ error: 'weak_password', message: e.message }); throw e; }

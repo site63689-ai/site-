@@ -1,6 +1,7 @@
 'use strict';
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { cleanAdminPath, deriveAdminPath } = require('./admin-gate');
 
 const list = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const trimSlash = s => String(s || '').trim().replace(/\/+$/, '');
@@ -95,9 +96,15 @@ function makeConfig(env = process.env) {
   const unknownPaymentVars = Object.keys(env).filter(k => /^(BOG|TBC|STRIPE)_/i.test(k) && !KNOWN_PAYMENT_VARS.includes(k));
 
   // Слишком короткий токен администратора не принимаем — это защита заказов и клиентов
-  const adminTokenRaw = String(env.ADMIN_TOKEN || '');
+  const adminTokenRaw = v(env.ADMIN_TOKEN);
   // Необязательный пароль сотрудника (младшие администраторы): только список заказов и отметка «клиент уведомлён»
-  const staffTokenRaw = String(env.STAFF_TOKEN || '');
+  const staffTokenRaw = v(env.STAFF_TOKEN);
+
+  // Токены передаются в заголовках запроса, поэтому кириллица и грузинские буквы в них не работают
+  const latin = s => /^[\x21-\x7e]+$/.test(s);
+  const adminToken = adminTokenRaw.length >= 16 && latin(adminTokenRaw) ? adminTokenRaw : '';
+  // Скрытый адрес панели: свой из ADMIN_PATH или вычисленный из ADMIN_TOKEN
+  const customPath = cleanAdminPath(env.ADMIN_PATH);
 
   return {
     port: Number(env.PORT) || 8000,
@@ -105,9 +112,12 @@ function makeConfig(env = process.env) {
     siteUrl,
     allowedOrigins: list(env.ALLOWED_ORIGINS || env.SITE_URL || publicBaseUrl).map(trimSlash),
     dbPath: env.DB_PATH || path.join(process.cwd(), 'data', 'shop.db'),
-    adminToken: adminTokenRaw.length >= 16 ? adminTokenRaw : '',
+    adminToken,
+    adminPath: adminToken ? (customPath || deriveAdminPath(adminToken)) : '',
+    adminPathRejected: !!v(env.ADMIN_PATH) && !customPath,
+    adminTokenBadChars: adminTokenRaw.length >= 16 && !latin(adminTokenRaw),
     adminTokenTooShort: adminTokenRaw.length > 0 && adminTokenRaw.length < 16,
-    staffToken: staffTokenRaw.length >= 16 && staffTokenRaw !== adminTokenRaw ? staffTokenRaw : '',
+    staffToken: staffTokenRaw.length >= 16 && latin(staffTokenRaw) && staffTokenRaw !== adminTokenRaw ? staffTokenRaw : '',
     staffTokenTooShort: staffTokenRaw.length > 0 && staffTokenRaw.length < 16,
     // Антиспам заказов с одного IP: не чаще раза в N секунд и не больше M заказов за 10 минут
     orderGuard: { minIntervalSec: numOr(env.ORDER_MIN_INTERVAL_SEC, 30, 0), maxPer10Min: numOr(env.ORDER_MAX_PER_10MIN, 3, 1) },
@@ -141,7 +151,9 @@ function configWarnings(cfg) {
   if (!cfg.telegram.token || !cfg.telegram.chatId) w.push('Telegram не настроен — уведомления отключены.');
   if (!cfg.assistant.apiKey) w.push('GROQ_API_KEY не задан — ИИ-ассистент отключён (в виджете будут контакты поддержки).' + (cfg.assistant.legacyKeyIgnored ? ' Ключи Gemini/Anthropic больше не используются: ассистент работает только через Groq.' : ''));
   if (cfg.adminTokenTooShort) w.push('ADMIN_TOKEN короче 16 символов — админ-API выключен. Задайте длинный случайный пароль.');
+  else if (cfg.adminTokenBadChars) w.push('В ADMIN_TOKEN допустимы только латинские буквы, цифры и знаки без пробелов — панель выключена.');
   else if (!cfg.adminToken) w.push('ADMIN_TOKEN не задан — админ-API выключен.');
+  if (cfg.adminPathRejected) w.push('ADMIN_PATH не подходит (нужно 16+ латинских букв, цифр, - или _, без слов вроде admin) — используется адрес, вычисленный из ADMIN_TOKEN.');
   if (cfg.staffTokenTooShort) w.push('STAFF_TOKEN короче 16 символов — доступ сотрудников к уведомлениям выключен.');
   return w;
 }

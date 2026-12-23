@@ -1,0 +1,325 @@
+<!-- Admin View -->
+<div id="adminView" class="view" style="display: none;">
+    <div id="adminLoginBox" class="admin-login" style="display: block;">
+        <h2 id="adminLoginTitle" style="font-size: 1.5rem; margin-bottom: 0.5rem;">ადმინისტრატორის მართვის პანელი</h2>
+        <p style="color: var(--text-light); margin: 0.5rem 0 1.5rem 0; font-size: 0.95rem;" id="adminPinHint">შეიყვანეთ PIN-კოდი ან ელ.ფოსტა</p>
+        <input type="text" id="adminAuthInput" placeholder="PIN-კოდი ან ელ.ფოსტა" autocomplete="off">
+        <button type="button" class="btn" style="width: 100%; padding: 0.9rem;" onclick="checkAdminAuth()" id="btnLoginAdmin">სისტემაში შესვლა</button>
+        <div id="lockoutTimerMsg" style="margin-top: 1rem; color: var(--red); font-weight:600; font-size: 0.9rem; display: none;"></div>
+    </div>
+    
+    <div id="adminDashboard" class="admin-panel" style="display: none;">
+        <div class="admin-topbar"><div id="editLangNote" style="font-size:0.88rem; color:var(--text-light);"></div><button type="button" class="btn btn-outline btn-sm" onclick="logoutAdmin()" id="btnLogout">გასვლა</button></div>
+        <div class="admin-tabs">
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('productsTab', this)" id="tabProd">📦 პროდუქტები</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('rolesTab', this)" id="tabRoles">👑 ადმინისტრატორის როლები</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('storyTab', this)" id="tabStory">🖼️ სათაური და ფონი</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('deliveryTab', this)" id="tabDeliveryAdmin">🚚 მიწოდება</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('settingsTab', this)" id="tabSettings">⚙️ პარამეტრები</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('notifTab', this)" id="tabNotif">🔔 Telegram და ინსტრუქცია</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('apiTab', this)" id="tabApi">💳 გადახდა და API</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('ordersAdminTab', this)" id="tabOrdersAdmin">📦 შეკვეთები და მიწოდება</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('staffOrdersTab', this)" id="tabStaffOrders">🔔 შეკვეთის შეტყობინებები</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('adminReviewsTab', this)" id="tabReviews">⭐ შეფასებები</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('adminChatTab', this)" id="tabChat">💬 AI ჩატები</button>
+            <button type="button" class="admin-tab-btn" onclick="switchAdminTab('exportTab', this)" id="tabExport">📤 საიტის ექსპორტი</button>
+        </div>
+        
+        <div id="productsTab" class="admin-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem;">
+                <h3 style="font-size: 1.25rem;" id="adminProdHeading">პროდუქციის კატალოგის მართვა</h3>
+                <button type="button" class="btn" onclick="openProductModal()" id="btnAddProduct">+ პროდუქტის დამატება</button>
+            </div>
+            <div id="adminProductList"></div>
+        </div>
+        
+        <!-- Роли администраторов -->
+        <div id="rolesTab" class="admin-section">
+            <h3 style="margin-bottom: 1rem; font-size: 1.25rem;" id="rolesHeading">👑 ადმინისტრატორთა იერარქია და უფლებები</h3>
+            <p style="font-size: 0.95rem; color: var(--text-light); margin-bottom: 1.5rem;" id="rolesDesc">მთავარ ადმინისტრატორს შეუძლია მართოს ადმინისტრატორები.</p>
+
+            <div id="superAdminOnlyControls">
+                <div style="background:var(--surface-2); padding:1.5rem; border-radius:1rem; border:1px solid var(--border); margin-bottom:1.5rem;">
+                    <h4 style="margin-bottom:1rem; font-size:1.1rem; color:var(--primary);" id="addAdminTitle">➕ ახალი ადმინისტრატორის დამატება</h4>
+                    <div class="form-group"><label id="labelNewAdminName">სახელი</label><input type="text" id="newAdminName" placeholder="მენეჯერი ანა"></div>
+                    <div class="form-group"><label id="labelNewAdminEmail">ელ.ფოსტა</label><input type="email" id="newAdminEmail" placeholder="admin@example.com"></div>
+                    <div class="form-group"><label id="labelNewAdminPin">PIN-კოდი</label><input type="text" id="newAdminPin" placeholder="5555" maxlength="6"></div>
+                    <div class="form-group">
+                        <label id="labelNewAdminRole">როლი და უფლებები</label>
+                        <select id="newAdminRole">
+                            <option value="junior" id="optRoleJunior">უმცროსი ადმინისტრატორი (პროდუქტები, შეფასებები, ჩატები)</option>
+                            <option value="senior" id="optRoleSenior">უფროსი ადმინისტრატორი (ყველაფერი, ადმინისტრატორების მართვის გარდა)</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn" onclick="addNewAdmin()" id="btnAddAdminBtn">დამატება</button>
+                </div>
+            </div>
+
+            <h4 style="margin-bottom:1rem; font-size:1.1rem;" id="adminListHeading">სისტემის ყველა ადმინისტრატორი:</h4>
+            <div id="adminsListContainer"></div>
+        </div>
+
+        <div id="storyTab" class="admin-section">
+            <h3 style="margin-bottom: 1.5rem; font-size: 1.25rem;" id="adminStoryHeading">მთავარი ყდის და ფონური სლაიდების მორგება</h3>
+            <div class="form-group"><label id="labelHeroTitle">საიტის მთავარი სათაური</label><input type="text" id="editHeroTitle"></div>
+            <div class="form-group"><label id="labelHeroSub">ქვესათაური / აღწერა</label><textarea id="editHeroSubtitle" rows="3"></textarea></div>
+            <div class="form-group">
+                <label id="labelHeroBgs">სლაიდერის ფონის სურათები</label>
+                <input type="file" id="heroFileInput" accept="image/*" multiple style="display:none;" onchange="handleMultipleUpload(this, 'hero')">
+                <button type="button" class="btn-upload" onclick="document.getElementById('heroFileInput').click()" id="btnUploadHero">📷 ფოტოს ატვირთვა</button>
+                <div style="font-size:0.85rem; color:var(--text-light); margin-top:0.75rem;" id="orPasteLinkLabel">ან ჩასვით ფოტოს პირდაპირი ბმული:</div>
+                <div style="display:flex; gap:0.5rem; margin-top:0.35rem;">
+                    <input type="text" id="editHeroBgUrl" placeholder="https://...">
+                    <button type="button" class="btn-small-add" onclick="addUrlToGallery('hero', 'editHeroBgUrl')" id="btnAddUrlHero">დამატება</button>
+                </div>
+                <div style="font-size:0.85rem; font-weight:600; margin-top:1rem;" id="currentHeroImgsLabel">აქტიური ფონური სლაიდები:</div>
+                <div id="heroGalleryGrid" class="gallery-grid"></div>
+            </div>
+            <button type="button" class="btn" onclick="saveStory()" style="width:100%; margin-top:1rem; padding: 0.9rem;" id="btnSaveStory">ყდის ცვლილებების შენახვა</button>
+        </div>
+
+        <div id="deliveryTab" class="admin-section">
+            <h3 style="margin-bottom: 1.5rem; font-size: 1.25rem;" id="adminDelHeading">მიწოდების ბლოკისა და გვერდის მართვა</h3>
+            
+            <label class="checkbox-group">
+                <input type="checkbox" id="toggleShowDelivery">
+                <span id="labelToggleShowDelivery">საიტზე მიწოდების ბლოკისა და გვერდის ჩვენება</span>
+            </label>
+
+            <div class="form-group"><label id="labelBannerText">სწრაფი მიწოდების ბანერის ტექსტი</label><textarea id="editBannerDesc" rows="3"></textarea></div>
+            <div class="form-group"><label id="labelDelZone">მიწოდების ზონები და ვადები</label><textarea id="editDelZone" rows="4"></textarea></div>
+            <div class="form-group"><label id="labelDelPrice">მიწოდების ტარიფები და ღირებულება</label><textarea id="editDelPrice" rows="3"></textarea></div>
+            <button type="button" class="btn" onclick="saveDeliveryInfo()" style="width:100%; margin-top:1rem; padding: 0.9rem;" id="btnSaveDeliveryInfo">მიწოდების პარამეტრების შენახვა</button>
+        </div>
+
+        <div id="settingsTab" class="admin-section">
+            <h3 style="margin-bottom: 1.5rem; font-size: 1.25rem;" id="settingsHeading">ძირითადი რექვიზიტები, კონტაქტები და წვდომა</h3>
+            <div class="form-group lang-fields"><label id="labelSiteName">ბრენდის / საიტის სახელი</label><input type="text" id="settingSiteNameRu" placeholder="RU"><input type="text" id="settingSiteNameKa" placeholder="KA"><input type="text" id="settingSiteNameEn" placeholder="EN"></div>
+            <div class="form-group" style="background:var(--surface-2); padding:1rem; border-radius:0.85rem; border:1px solid var(--border);">
+                <label id="labelSiteLogo">🖼️ მაღაზიის ლოგო</label>
+                <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap; margin-top:0.5rem;">
+                    <div id="adminLogoPreviewBox" style="width:64px; height:64px; border-radius:0.75rem; border:1px dashed var(--border-strong); background:#fff; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:1.75rem;">🛍️</div>
+                    <div style="display:flex; flex-direction:column; gap:0.5rem; flex:1; min-width:200px;">
+                        <input type="file" id="logoFileInput" accept="image/*" style="display:none;" onchange="handleLogoUpload(this)">
+                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                            <button type="button" class="btn-upload" style="margin-top:0; width:auto; padding:0.6rem 1rem; font-size:0.9rem;" onclick="document.getElementById('logoFileInput').click()" id="btnUploadLogo">📷 ლოგოს ატვირთვა</button>
+                            <button type="button" class="btn btn-outline btn-danger-text btn-sm" onclick="resetSiteLogo()" id="btnResetLogo">✕ წაშლა</button>
+                        </div>
+                        <small style="color:var(--text-light);" id="logoUploadHint">ატვირთეთ ლოგო ტელეფონიდან ან კომპიუტერიდან (PNG/JPG/WEBP). ატვირთვის შემდეგ ის ჩაანაცვლებს 🛍️ ხატულას.</small>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group"><label id="labelPhone">საკონტაქტო ტელეფონი</label><input type="text" id="settingPhone"></div>
+            <div class="form-group"><label id="labelEmail">ელექტრონული ფოსტა</label><input type="text" id="settingEmail"></div>
+            
+            <div class="form-group" style="margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1rem;">
+                <label id="labelAdminCard" style="color: var(--primary);">💳 საბანკო ანგარიში (IBAN) გადარიცხვებისთვის</label>
+                <input type="text" id="settingAdminCard" placeholder="GE29TB7000000012345678">
+                <small style="color: var(--text-light);" id="adminCardHint">კალათაში გადარიცხვისთვის გამოიყენება რეკვიზიტები „გადახდა და API“ ჩანართიდან (ინახება სერვერზე).</small>
+            </div>
+
+            <div class="instruction-card"><h5 id="labelPins">🔑 ადმინისტრატორთა PIN-კოდები</h5><p id="pinsHint">PIN-კოდები ინდივიდუალურია და იმართება „ადმინისტრატორის როლები“ ჩანართში.</p></div>
+            <button type="button" class="btn" onclick="saveSettings()" style="width:100%; margin-top:1rem; padding: 0.9rem;" id="btnSaveSettings">ზოგადი პარამეტრების შენახვა</button>
+        </div>
+
+        <div id="notifTab" class="admin-section">
+            <h3 style="margin-bottom: 1.5rem; font-size: 1.25rem;" id="notifHeading">🔔 Telegram ბოტის ინსტრუქცია</h3>
+            <p style="font-size: 0.95rem; color: var(--text-light); margin-bottom: 1.25rem;" id="notifDesc">მიიღეთ შეკვეთები პირდაპირ Telegram-ში!</p>
+            
+            <div class="instruction-card">
+                <h5 id="instrTitle1">🤖 Telegram API-ს დაკავშირება:</h5>
+                <p id="instrText1">1. შექმენით ბოტი @BotFather-ის მეშვეობით.<br>2. მიიღეთ Chat ID @userinfobot-იდან.<br>3. ჩასვით მონაცემები ქვემოთ.</p>
+            </div>
+
+            <div id="tgPanelNote"></div>
+            <div class="form-group"><label id="labelTgToken">1. ბოტის ტოკენი</label><input type="text" id="settingTgToken" placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ" oninput="liveUpdateTg()"></div>
+            <div class="form-group"><label id="labelTgChatId">2. ადმინისტრატორის Chat ID</label><input type="text" id="settingTgChatId" placeholder="987654321" oninput="liveUpdateTg()"></div>
+            
+            <label class="checkbox-group" style="margin-top:1rem;">
+                <input type="checkbox" id="toggleTgAlerts" onchange="liveUpdateTg()">
+                <span id="labelToggleTgAlerts">Telegram-ში რეალური შეტყობინებების გაგზავნა</span>
+            </label>
+
+            <button type="button" class="btn" onclick="saveTelegramSettingsNow()" style="background:var(--green); width:100%; margin-bottom:1.5rem;" id="btnSaveTg">💾 შენახვა</button>
+            <button type="button" class="btn" onclick="testTelegramNotification()" style="background:var(--accent); width:100%; margin-bottom:1.5rem;" id="btnTestTg">📤 ტესტური შეტყობინების გაგზავნა</button>
+            
+            <h4 style="margin-bottom: 0.75rem; font-size: 1.1rem; border-top: 1px solid var(--border); padding-top: 1rem;" id="securityLogTitle">🛡️ უსაფრთხოების ჟურნალი</h4>
+            <div id="securityLogContainer" style="max-height: 220px; overflow-y: auto; background: var(--surface-2); padding: 1rem; border-radius: 0.85rem; border: 1px solid var(--border);"></div>
+            <button type="button" class="btn btn-outline" onclick="clearSecurityLogs()" style="margin-top: 0.75rem; font-size: 0.85rem; padding: 0.4rem 0.8rem;" id="btnClearLogs">გასუფთავება</button>
+        </div>
+
+        <div id="ordersAdminTab" class="admin-section">
+            <div id="srvBoxOrders"></div>
+            <div id="ordersAdminBody"></div>
+        </div>
+
+        <div id="apiTab" class="admin-section">
+            <h3 style="margin-bottom: 1.5rem; font-size: 1.25rem;" id="apiHeading">🔌 გადახდის API და ექვაიერინგის პარამეტრები</h3>
+            <p style="font-size: 0.95rem; color: var(--text-light); margin-bottom: 1.5rem;" id="apiDesc">ონლაინ გადახდა მაღაზიის სერვერზე ირთვება: ბანკების გასაღებები (TBC, საქართველოს ბანკი, Stripe) შეიყვანება სერვერის პარამეტრებში, აქ კი არჩევთ, რომელი გადახდის მეთოდები დაინახონ მყიდველებმა.</p>
+            
+            <div id="srvBoxPay"></div>
+            <div id="gatewayPanel" style="margin-bottom:1.5rem;"></div>
+            <div id="secretsPanel" style="margin-bottom:1.5rem;"></div>
+
+            <div class="form-group">
+                <label id="labelGateway">ძირითადი შლუზი (კალათაში პირველად ჩანს)</label>
+                <select id="settingGateway" onchange="toggleGatewayFields()">
+                    <option value="none" id="optGatewayNone">პირდაპირი საბანკო გადარიცხვა / გადახდა მიღებისას</option>
+                    <option value="tbc">TBC Bank e-Commerce API</option>
+                    <option value="bog">Bank of Georgia (BOG) Pay API</option>
+                    <option value="stripe">Stripe Payments (International)</option>
+                </select>
+            </div>
+
+            <div id="apiKeysContainer" style="display:none; background:var(--orange-bg); padding:1.5rem; border-radius:0.85rem; border:1px solid var(--orange-bg); margin-bottom:1.5rem;">
+                <div class="form-group"><label id="labelApiKey">Production Client ID / Public API Key</label><input type="text" id="settingApiKey" placeholder="live_pk_..."></div>
+                <div class="instruction-card"><h5 id="labelApiSecret">🔐 საიდუმლო გასაღები (Secret Key)</h5><p id="apiSecretHint">საიდუმლო გასაღებები არ უნდა ინახებოდეს ბრაუზერში ან საიტის ფაილში. შეინახეთ მხოლოდ სერვერზე (.env).</p></div>
+                <div class="form-group"><label id="labelWebhook">Server Webhook Endpoint</label><input type="text" id="settingWebhook" value="" placeholder="https://…/api/v1/webhooks/…" readonly></div>
+            </div>
+
+            <div style="border-top: 1px solid var(--border); padding-top: 1.5rem; margin-top: 1.5rem;">
+                <h4 style="margin-bottom: 1.0rem; font-size: 1.1rem;" id="paymentMethodsControlTitle">⚙️ გადახდის მეთოდების მართვა</h4>
+                
+                <label class="checkbox-group">
+                    <input type="checkbox" id="toggleShowPayCard">
+                    <span id="labelToggleShowPayCard">ბარათით ონლაინ გადახდის ჩართვა (მთავარი გადამრთველი)</span>
+                </label>
+                
+                <label class="checkbox-group">
+                    <input type="checkbox" id="toggleShowPayCourier">
+                    <span id="labelToggleShowPayCourier">კურიერთან გადახდის დაშვება</span>
+                </label>
+
+                <label class="checkbox-group">
+                    <input type="checkbox" id="toggleShowPayCash">
+                    <span id="labelToggleShowPayCash">ადგილზე ნაღდი ფულით გადახდის დაშვება</span>
+                </label>
+
+                <div id="bankTransferBox" class="gw-card" style="margin-top:0.25rem;">
+                    <label class="checkbox-group" for="toggleShowPayTransfer">
+                        <input type="checkbox" id="toggleShowPayTransfer">
+                        <span id="labelToggleShowPayTransfer">🏦 საბანკო გადარიცხვით გადახდის დაშვება</span>
+                    </label>
+                    <div class="form-group"><label id="labelBtIban">IBAN / საბანკო ანგარიში</label><input type="text" id="btIban" placeholder="GE00TB0000000000000000" autocomplete="off" spellcheck="false"></div>
+                    <div class="form-group"><label id="labelBtRecipient">მიმღები</label><input type="text" id="btRecipient" autocomplete="off" maxlength="120"></div>
+                    <div class="form-group"><label id="labelBtBank">მიმღების ბანკი</label><input type="text" id="btBank" placeholder="TBC Bank / Bank of Georgia" autocomplete="off" maxlength="120"></div>
+                    <div class="form-group"><label id="labelBtCard">ბარათის ნომერი გადარიცხვისთვის (არასავალდებულო)</label><input type="text" id="btCard" inputmode="numeric" placeholder="0000 0000 0000 0000" autocomplete="off" maxlength="23"></div>
+                    <div class="form-group"><label id="labelBtNote">კომენტარი მყიდველისთვის (არასავალდებულო)</label><input type="text" id="btNote" maxlength="300" autocomplete="off"></div>
+                    <div class="srv-note" id="btHint">რეკვიზიტები ინახება სერვერის ბაზაში და მყიდველს ეჩვენება მხოლოდ ამ გზით შეკვეთის გაფორმების შემდეგ. მიუთითეთ მხოლოდ გადარიცხვების მისაღები ბარათის ნომერი — მოქმედების ვადა, CVV და PIN არ არის საჭირო და არ ინახება. გადარიცხვით გადახდა დაადასტურეთ ხელით ღილაკით „თანხა მიღებულია“ შეკვეთის ბარათში.</div>
+                    <div class="srv-note" id="btStatus"></div>
+                </div>
+            </div>
+
+            <button type="button" class="btn" onclick="saveApiSettings()" style="width:100%; margin-top:1.5rem; padding: 0.9rem;" id="btnSaveApi">API პარამეტრების შენახვა</button>
+        </div>
+
+        <div id="staffOrdersTab" class="admin-section">
+            <h3 style="margin-bottom: 0.6rem; font-size: 1.25rem;" id="staffOrdersHeading">🔔 კლიენტისთვის შეკვეთის მიღების შეტყობინება</h3>
+            <p style="font-size: 0.95rem; color: var(--text-light); margin-bottom: 1.25rem;" id="staffOrdersDesc">აქ ჩანს ახალი შეკვეთები. აცნობეთ კლიენტს, რომ შეკვეთა მიღებულია (დააკოპირეთ მზა ტექსტი), და მონიშნეთ „კლიენტს ეცნობა“. ეტაპებს, გადახდას და დაბრუნებას მართავს მთავარი ადმინისტრატორი.</p>
+            <div id="staffOrdersBody"></div>
+        </div>
+
+        <div id="adminReviewsTab" class="admin-section">
+            <h3 style="margin-bottom: 1.5rem; font-size: 1.25rem;" id="adminRevHeading">მყიდველთა შეფასებების მოდერაცია</h3>
+            <div id="adminReviewsList"></div>
+        </div>
+        
+        <div id="adminChatTab" class="admin-section">
+            <h3 style="margin-bottom: 0.6rem; font-size: 1.25rem;" id="adminChatHeading">💬 მყიდველთა ინდივიდუალური ჩატები და AI</h3>
+            <p style="font-size: 0.95rem; color: var(--text-light); margin-bottom: 1.25rem;" id="adminChatDesc">თითოეულ მყიდველს აქვს ცალკე ჩატი. უმოქმედო ჩატები ავტომატურად იშლება 48 საათში.</p>
+            <div class="admin-chat-layout">
+                <div class="chat-sessions-sidebar">
+                    <div class="chat-sidebar-header">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong style="font-size:0.95rem;" id="chatSessionsListTitle">მყიდველთა დიალოგები</strong>
+                            <span id="chatSessionsCountBadge" style="font-size:0.78rem; background:var(--surface-2); padding:2px 8px; border-radius:999px; font-weight:600;">0</span>
+                        </div>
+                        <div class="chat-filter-row">
+                            <button type="button" class="chat-filter-btn active" id="filterAllChats" onclick="setAdminChatFilter('all', this)">ყველა</button>
+                            <button type="button" class="chat-filter-btn" id="filterHighChats" onclick="setAdminChatFilter('high', this)">🔴 მნიშვნელოვანი</button>
+                            <button type="button" class="chat-filter-btn" id="filterNormalChats" onclick="setAdminChatFilter('normal', this)">🟡 ნაკლებად მნიშვნელოვანი</button>
+                        </div>
+                    </div>
+                    <div id="adminChatSessionsList" class="chat-sessions-list"></div>
+                </div>
+
+                <div class="chat-container" style="height: 580px;">
+                    <div id="adminChatActiveHeader" class="admin-chat-header" style="display:none;">
+                        <div>
+                            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                                <strong id="adminActiveSessionTitle" style="font-size:1rem;">კლიენტი</strong>
+                                <span id="adminActiveSessionBadge" class="priority-badge priority-normal">🟡 ნაკლებად მნიშვნელოვანი</span>
+                            </div>
+                            <div id="adminActiveSessionSub" style="font-size:0.78rem; color:var(--text-light); margin-top:2px;"></div>
+                        </div>
+                        <div class="admin-chat-actions">
+                            <button type="button" id="btnToggleSessionPriority" class="btn-priority-toggle normal" onclick="toggleSelectedChatPriority()">🔴 მნიშვნელოვნად მონიშვნა</button>
+                            <button type="button" id="btnDeleteSelectedChat" class="btn-danger-sm" onclick="deleteSelectedChatSession()">🗑️ ჩატის წაშლა</button>
+                        </div>
+                    </div>
+                    <div id="adminChatMessages" class="chat-messages"></div>
+                    <div class="chat-input-area" id="adminChatInputArea">
+                        <input type="text" id="adminChatInput" placeholder="ადმინისტრატორის პასუხი..." onkeydown="if(event.key==='Enter') sendAdminMessage()">
+                        <button type="button" class="btn" onclick="sendAdminMessage()" id="btnAdminSend">პასუხის გაგზავნა</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="exportTab" class="admin-section">
+            <div class="publish-box">
+                <h4 id="exportBoxTitle">📤 მზად არის Production-ისთვის</h4>
+                <p id="exportBoxDesc">საიტი სრულად მზადაა ჰოსტინგზე ასატვირთად.</p>
+            </div>
+            <button type="button" class="btn-export" onclick="exportStandaloneSite()" id="btnDownloadAll">💾 საიტის გადმოწერა</button>
+        </div>
+    </div>
+</div>
+
+<!-- Product Modal -->
+<div id="productModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content">
+        <h3 id="modalTitle">პროდუქტის ბარათი</h3>
+        <input type="hidden" id="editProductId">
+        <div class="form-group lang-fields"><label id="labelProdNameModal">დასახელება</label><input type="text" id="prodNameRu" placeholder="RU"><input type="text" id="prodNameKa" placeholder="KA"><input type="text" id="prodNameEn" placeholder="EN"></div>
+        <div class="form-group"><label id="labelProdPriceModal">ფასი (₾)</label><input type="number" id="prodPrice" min="0" step="0.01"></div>
+        <label class="checkbox-group" for="prodInStock">
+            <input type="checkbox" id="prodInStock" checked>
+            <span id="labelProdInStock">✅ მარაგშია (მოხსენით მონიშვნა, თუ პროდუქტი მარაგში არ არის)</span>
+        </label>
+        <div class="form-group">
+            <label for="prodGender" id="labelProdGender">სქესი</label>
+            <select id="prodGender">
+                <option value="" id="optGenderNone">— არ არის მითითებული</option>
+                <option value="male" id="optGenderMale">მამაკაცის</option>
+                <option value="female" id="optGenderFemale">ქალის</option>
+                <option value="unisex" id="optGenderUnisex">უნისექსი</option>
+            </select>
+        </div>
+        <div class="form-group" id="prodVariantsBox">
+            <label id="labelVariants">🧴 ვარიანტები (მოცულობა და ფასი)</label>
+            <div id="prodVariantRows"></div>
+            <button type="button" class="btn btn-outline" id="btnAddVariant" onclick="addVariantRow()">+ ვარიანტის დამატება</button>
+            <div class="size-admin-note" id="variantsHint" style="font-size:0.8rem; color:var(--text-light); margin-top:0.35rem;">თუ ვარიანტები დამატებულია, მყიდველი ირჩევს ვარიანტს და იხდის მის ფასს. ვარიანტების გარეშე პროდუქტი იყიდება ძირითადი ფასით.</div>
+        </div>
+
+        <div class="form-group lang-fields"><label id="labelProdDescModal">აღწერა</label><textarea id="prodDescRu" rows="2" placeholder="RU"></textarea><textarea id="prodDescKa" rows="2" placeholder="KA"></textarea><textarea id="prodDescEn" rows="2" placeholder="EN"></textarea></div>
+        <div class="form-group">
+            <label id="labelProdPhotosModal">ფოტოგალერეა</label>
+            <input type="file" id="prodFileInput" accept="image/*" multiple style="display:none;" onchange="handleMultipleUpload(this, 'product')">
+            <button type="button" class="btn-upload" onclick="document.getElementById('prodFileInput').click()" id="btnUploadProdPhotos">📷 ფოტოების ატვირთვა</button>
+            
+            <div style="font-size:0.85rem; color:var(--text-light); margin-top:0.75rem;" id="orPasteProdLink">ან ბმულით:</div>
+            <div style="display:flex; gap:0.5rem; margin-top:0.35rem;">
+                <input type="text" id="prodImageUrl" placeholder="https://...">
+                <button type="button" class="btn-small-add" onclick="addUrlToGallery('product', 'prodImageUrl')" id="btnAddUrlProd">დამატება</button>
+            </div>
+            <div style="font-size:0.85rem; font-weight:600; margin-top:1rem;" id="prodGalleryGridLabel">ატვირთული ფოტოები:</div>
+            <div id="prodGalleryGrid" class="gallery-grid"></div>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-outline" onclick="closeProductModal()" id="btnCancelProd">გაუქმება</button>
+            <button type="button" class="btn" onclick="saveProduct()" id="btnSaveProd">შენახვა</button>
+        </div>
+    </div>
+</div>

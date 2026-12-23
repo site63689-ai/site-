@@ -109,25 +109,29 @@ test('маршруты: вход по PIN через сервер с защит�
   content.seed({ products: [{ id: 1, price: 10, name: { ru: 'Старое' } }] }, 'seed:embedded');
   const savedKinds = [];
   const TOKEN = 'a-very-long-admin-token-123';
+  const HIDDEN = '/k7Qm2ZxT9vB4nR8w', API = HIDDEN + '/api';
   const html = '<head></head><script id="embeddedStateScript">const EMBEDDED_DEFAULT_STATE = {};</script>';
-  const app = createApp({ cfg: { allowedOrigins: [], adminToken: TOKEN }, service: { publicMethods: () => ({ online: [], offline: [] }) }, siteHtml: html, content, privateStore: ps, onSaved: k => savedKinds.push(k) });
+  const app = createApp({ cfg: { allowedOrigins: [], adminToken: TOKEN, adminPath: HIDDEN }, service: { publicMethods: () => ({ online: [], offline: [] }) }, siteHtml: html, content, privateStore: ps, onSaved: k => savedKinds.push(k) });
   const get = (m, p) => app.routes.find(r => r.method === m && r.path === p);
   const A = { authorization: 'Bearer ' + TOKEN };
 
-  // администраторы ещё не перенесены → сайт проверяет PIN по-старому (в браузере)
-  assert.equal((await run(get('POST', '/api/v1/admin/pin-login').handlers, { ip: '1.1.1.1', headers: {}, body: { login: '7777' } })).code, 404);
-  assert.equal((await run(get('GET', '/api/v1/admin/private').handlers, { ip: '1.1.1.1', headers: {} })).code, 401);
-  const mig = await run(get('POST', '/api/v1/admin/private/migrate').handlers, { ip: '1.1.1.1', headers: A, body: { admins: ADMINS } });
+  const K = { 'x-access-key': TOKEN }; // так панель передаёт токен вместе с PIN
+  // без токена даже проверка PIN недоступна: подобрать PIN снаружи нельзя
+  assert.equal((await run(get('POST', API + '/pin-login').handlers, { ip: '1.1.1.2', headers: {}, body: { login: '7777' } })).body.error, 'not_found');
+  // администраторы ещё не перенесены
+  assert.equal((await run(get('POST', API + '/pin-login').handlers, { ip: '1.1.1.1', headers: K, body: { login: '7777' } })).code, 404);
+  assert.equal((await run(get('GET', API + '/private').handlers, { ip: '1.1.1.1', headers: {} })).code, 404);
+  const mig = await run(get('POST', API + '/private/migrate').handlers, { ip: '1.1.1.1', headers: A, body: { admins: ADMINS } });
   assert.equal(mig.headers['X-Saved'], 'private');
-  assert.equal((await run(get('POST', '/api/v1/admin/pin-login').handlers, { ip: '1.1.1.1', headers: {}, body: { login: '4321' } })).body.admin.name, 'Иван');
+  assert.equal((await run(get('POST', API + '/pin-login').handlers, { ip: '1.1.1.1', headers: K, body: { login: '4321' } })).body.admin.name, 'Иван');
   // подбор PIN: после 5 ошибок с адреса — блокировка
-  for (let i = 0; i < 5; i++) assert.equal((await run(get('POST', '/api/v1/admin/pin-login').handlers, { ip: '6.6.6.6', headers: {}, body: { login: '000' + i } })).code, 401);
-  assert.equal((await run(get('POST', '/api/v1/admin/pin-login').handlers, { ip: '6.6.6.6', headers: {}, body: { login: '7777' } })).code, 429);
+  for (let i = 0; i < 5; i++) assert.equal((await run(get('POST', API + '/pin-login').handlers, { ip: '6.6.6.6', headers: K, body: { login: '000' + i } })).code, 401);
+  assert.equal((await run(get('POST', API + '/pin-login').handlers, { ip: '6.6.6.6', headers: K, body: { login: '7777' } })).code, 429);
 
   // страница кэшируется до сохранения и пересобирается сразу после
   const page1 = await run(get('GET', '/').handlers, { ip: '1.1.1.1', headers: {} });
   assert.ok(page1.body.includes('Старое'));
-  const r = await run(get('POST', '/api/v1/admin/state/ops').handlers, { ip: '1.1.1.1', headers: A, body: { ops: { products: { upsert: [{ id: 1, price: 11, name: { ru: 'Новое' } }] } } } });
+  const r = await run(get('POST', API + '/state/ops').handlers, { ip: '1.1.1.1', headers: A, body: { ops: { products: { upsert: [{ id: 1, price: 11, name: { ru: 'Новое' } }] } } } });
   assert.equal(r.headers['X-Saved'], 'content');
   const page2 = await run(get('GET', '/').handlers, { ip: '1.1.1.1', headers: {} });
   assert.ok(page2.body.includes('Новое') && !page2.body.includes('Старое'), 'после сохранения сразу новая версия');

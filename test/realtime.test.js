@@ -164,8 +164,9 @@ test('маршруты: чтение содержимого публично, з
   const t = setup();
   t.store.seed(base(), 'seed:embedded');
   const ADMIN = 'a-very-long-admin-token-123', STAFF = 'staff-token-long-enough-1';
+  const HIDDEN = '/k7Qm2ZxT9vB4nR8w', API = HIDDEN + '/api';
   const service = { publicMethods: () => ({ online: [], offline: [] }), buyerMatch: () => null, notifyReview() {} };
-  const app = createApp({ cfg: { allowedOrigins: [], adminToken: ADMIN, staffToken: STAFF }, service, content: t.store, hub: makeHub({ heartbeatMs: 100000 }) });
+  const app = createApp({ cfg: { allowedOrigins: [], adminToken: ADMIN, adminPath: HIDDEN, staffToken: STAFF }, service, content: t.store, hub: makeHub({ heartbeatMs: 100000 }) });
   const get = (m, p) => app.routes.find(r => r.method === m && r.path === p);
   const H = tok => ({ headers: tok ? { authorization: 'Bearer ' + tok } : {}, ip: '3.3.3.3' });
 
@@ -174,11 +175,11 @@ test('маршруты: чтение содержимого публично, з
   assert.equal((await run(get('GET', '/api/v1/state/version').handlers, H())).body.v, 1);
 
   const ops = { products: { upsert: [{ id: 1, price: 99, name: { ru: 'Сумка' } }] } };
-  assert.equal((await run(get('POST', '/api/v1/admin/state/ops').handlers, { ...H(), body: { ops } })).code, 401);
-  assert.equal((await run(get('POST', '/api/v1/admin/state/ops').handlers, { ...H(STAFF), body: { ops } })).code, 401);
-  assert.equal((await run(get('POST', '/api/v1/admin/state/ops').handlers, { ...H(ADMIN), body: { ops } })).body.content.products[0].price, 99);
-  assert.equal((await run(get('POST', '/api/v1/staff/state/ops').handlers, { ...H(STAFF), body: { ops: { products: { upsert: [{ id: 1, price: 98, name: { ru: 'Сумка' } }] } } } })).body.v, 3);
-  await assert.rejects(() => run(get('POST', '/api/v1/staff/state/ops').handlers, { ...H(STAFF), body: { ops: { settings: { set: { phone: '1' } } } } }), e => e.status === 403);
+  assert.equal((await run(get('POST', API + '/state/ops').handlers, { ...H(), body: { ops } })).code, 404);
+  assert.equal((await run(get('POST', API + '/state/ops').handlers, { ...H(STAFF), body: { ops } })).code, 404);
+  assert.equal((await run(get('POST', API + '/state/ops').handlers, { ...H(ADMIN), body: { ops } })).body.content.products[0].price, 99);
+  assert.equal((await run(get('POST', API + '/staff/state/ops').handlers, { ...H(STAFF), body: { ops: { products: { upsert: [{ id: 1, price: 98, name: { ru: 'Сумка' } }] } } } })).body.v, 3);
+  await assert.rejects(() => run(get('POST', API + '/staff/state/ops').handlers, { ...H(STAFF), body: { ops: { settings: { set: { phone: '1' } } } } }), e => e.status === 403);
 
   const rv = await run(get('POST', '/api/v1/state/reviews').handlers, { ...H(), body: { author: 'A', rating: 5, text: 'ok' } });
   assert.equal(rv.code, 201);

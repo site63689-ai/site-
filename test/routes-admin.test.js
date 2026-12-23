@@ -28,6 +28,8 @@ function run(handlers, req) {
 }
 
 const TOKEN = 'a-very-long-admin-token-123';
+const HIDDEN = '/k7Qm2ZxT9vB4nR8w'; // скрытый адрес панели (cfg.adminPath)
+const API = HIDDEN + '/api';
 const log = [];
 const service = {
   publicMethods: () => ({ online: [], offline: [] }), listProducts: () => [], approvedReviews: () => [],
@@ -39,30 +41,30 @@ const service = {
     paymentsStatus: () => ({ gateways: [] }), checkPayment: async n => ({ ok: true, name: n }), syncProducts: l => { log.push(['sync', l]); return { count: l.length }; }
   }
 };
-const cfg = { allowedOrigins: [], adminToken: TOKEN };
+const cfg = { allowedOrigins: [], adminToken: TOKEN, adminPath: HIDDEN };
 const get = (app, m, p) => app.routes.find(r => r.method === m && r.path === p);
 const authed = { headers: { authorization: 'Bearer ' + TOKEN }, ip: '1.1.1.1' };
 
-test('админ-маршруты требуют токен: без него и с чужим — 401, ADMIN_TOKEN не задан — 404', async () => {
+test('админ-маршруты требуют токен: без него и с чужим — 404; ADMIN_TOKEN не задан — маршрутов нет совсем', async () => {
   const app = load(fakeExpress()).createApp({ cfg, service });
-  for (const [m, p] of [['GET', '/api/v1/admin/payments'], ['POST', '/api/v1/admin/payments/:name/check'], ['POST', '/api/v1/admin/products/sync'], ['POST', '/api/v1/admin/orders/:id/stage'], ['POST', '/api/v1/admin/orders/:id/tracking'], ['POST', '/api/v1/admin/orders/:id/paid']]) {
+  for (const [m, p] of [['GET', API + '/payments'], ['POST', API + '/payments/:name/check'], ['POST', API + '/products/sync'], ['POST', API + '/orders/:id/stage'], ['POST', API + '/orders/:id/tracking'], ['POST', API + '/orders/:id/paid']]) {
     const r = get(app, m, p);
     assert.ok(r, `нет маршрута ${m} ${p}`);
-    assert.equal((await run(r.handlers, { headers: {}, ip: '2.2.2.2', params: {}, body: {} })).code, 401, p);
-    assert.equal((await run(r.handlers, { headers: { authorization: 'Bearer wrong' }, ip: '3.3.3.3', params: {}, body: {} })).code, 401, p);
+    assert.equal((await run(r.handlers, { headers: {}, ip: '2.2.2.2', params: {}, body: {} })).code, 404, p);
+    assert.equal((await run(r.handlers, { headers: { authorization: 'Bearer wrong' }, ip: '3.3.3.3', params: {}, body: {} })).code, 404, p);
   }
   const off = load(fakeExpress()).createApp({ cfg: { ...cfg, adminToken: '' }, service });
-  assert.equal((await run(get(off, 'GET', '/api/v1/admin/payments').handlers, { headers: authed.headers, ip: '4.4.4.4' })).code, 404);
+  assert.equal(off.routes.some(r => r.path.startsWith(HIDDEN) || /admin|staff/.test(r.path)), false);
 });
 
 test('админ-маршруты вызывают сервис с нужными аргументами', async () => {
   const app = load(fakeExpress()).createApp({ cfg, service });
   log.length = 0;
-  assert.deepEqual((await run(get(app, 'POST', '/api/v1/admin/orders/:id/stage').handlers, { ...authed, params: { id: 'ORD-1' }, body: { stage: 'shipped', note: 'x' } })).body, { id: 'ORD-1', stage: 'shipped' });
-  await run(get(app, 'POST', '/api/v1/admin/orders/:id/tracking').handlers, { ...authed, params: { id: 'ORD-1' }, body: { code: 'T1' } });
-  assert.deepEqual((await run(get(app, 'POST', '/api/v1/admin/orders/:id/paid').handlers, { ...authed, params: { id: 'ORD-1' }, body: {} })).body, { id: 'ORD-1', paid: true });
-  assert.deepEqual((await run(get(app, 'POST', '/api/v1/admin/payments/:name/check').handlers, { ...authed, params: { name: 'stripe' } })).body, { ok: true, name: 'stripe' });
-  assert.deepEqual((await run(get(app, 'POST', '/api/v1/admin/products/sync').handlers, { ...authed, body: { products: [{ id: 1 }] } })).body, { count: 1 });
+  assert.deepEqual((await run(get(app, 'POST', API + '/orders/:id/stage').handlers, { ...authed, params: { id: 'ORD-1' }, body: { stage: 'shipped', note: 'x' } })).body, { id: 'ORD-1', stage: 'shipped' });
+  await run(get(app, 'POST', API + '/orders/:id/tracking').handlers, { ...authed, params: { id: 'ORD-1' }, body: { code: 'T1' } });
+  assert.deepEqual((await run(get(app, 'POST', API + '/orders/:id/paid').handlers, { ...authed, params: { id: 'ORD-1' }, body: {} })).body, { id: 'ORD-1', paid: true });
+  assert.deepEqual((await run(get(app, 'POST', API + '/payments/:name/check').handlers, { ...authed, params: { name: 'stripe' } })).body, { ok: true, name: 'stripe' });
+  assert.deepEqual((await run(get(app, 'POST', API + '/products/sync').handlers, { ...authed, body: { products: [{ id: 1 }] } })).body, { count: 1 });
   assert.deepEqual(log.map(l => l[0]), ['stage', 'tracking', 'paid', 'sync']);
   assert.deepEqual(log[0], ['stage', 'ORD-1', 'shipped', 'x']);
 });

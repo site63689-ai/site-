@@ -1,5 +1,5 @@
 'use strict';
-console.log('Онлайн-магазин: запуск...');
+console.log('Онлайн-магазин, версия ' + require('../package.json').version + ': запуск...');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeConfig } = require('./config');
@@ -12,6 +12,7 @@ const { makePayments } = require('./payments');
 const { makeService } = require('./service');
 const { seedProductsIfEmpty } = require('./seed');
 const { createApp } = require('./app');
+const { loadAdminFiles } = require('./admin-page');
 const { createAssistantFromConfig, probeAssistantConfig } = require('./assistant');
 const { readMode } = require('./mode');
 const { makeRuntime } = require('./runtime');
@@ -121,11 +122,17 @@ function onSaved(kind) {
   if (a && typeof a.purge === 'function') a.purge();
   if (kind === 'private') privTg = { key: '', inst: null };
 }
-const app = createApp({ cfg, service, getAssistant: runtime.getAssistant, panel, siteHtml, liveStats: live ? live.stats : null, content, hub, privateStore, onSaved });
+const adminFiles = loadAdminFiles();
+const app = createApp({ cfg, service, getAssistant: runtime.getAssistant, panel, siteHtml, liveStats: live ? live.stats : null, content, hub, privateStore, onSaved, adminFiles });
 
 const server = app.listen(cfg.port, () => {
   console.log(`Сервер магазина запущен на порту ${cfg.port}`);
   console.log('Сайт на главной странице:', siteHtml ? 'да (public/index.html)' : 'нет — положите index.html в папку public/');
+  // Адрес панели виден только здесь, в журнале сервера: ссылок на неё на сайте нет
+  if (cfg.adminToken && adminFiles) console.log('Панель управления (адрес не публикуйте, для входа нужен ADMIN_TOKEN):', (cfg.publicBaseUrl || 'http://localhost:' + cfg.port) + cfg.adminPath);
+  else if (cfg.adminToken) console.warn('⚠️ Панель управления выключена: нет папки admin/ с её файлами');
+  else console.warn('⚠️ Панель управления выключена: ' + (cfg.adminTokenBadChars ? 'в ADMIN_TOKEN допустимы только латинские буквы, цифры и знаки без пробелов' : cfg.adminTokenTooShort ? 'ADMIN_TOKEN короче 16 символов' : 'не задан ADMIN_TOKEN'));
+  if (cfg.adminPathRejected) console.warn('⚠️ ADMIN_PATH не подходит (нужно 16+ латинских букв, цифр, - или _, без слов вроде admin). Используется адрес, вычисленный из ADMIN_TOKEN.');
   const assistant = runtime.getAssistant();
   console.log('Режим секретов:', MODE === 'panel' ? 'панель администратора (ключи в зашифрованной базе)' : 'переменные окружения');
   console.log('ИИ-ассистент:', assistant ? `включён (Groq, ${cfg.assistant.model}${cfg.assistant.fallbackModels.length ? ', запасная ' + cfg.assistant.fallbackModels.join(', ') : ''})` : (MODE === 'panel' ? 'выключен — введите ключ Groq в админке (вкладка «Оплата и API»)' : 'выключен (нет GROQ_API_KEY)') + ' — в виджете будут контакты поддержки' + (cfg.assistant.legacyKeyIgnored ? '. Ключи Gemini/Anthropic больше не используются' : ''));
