@@ -178,6 +178,8 @@ function run(handlers, req) {
   });
 }
 const ADMIN = 'a-very-long-admin-token-123', STAFF = 'staff-token-long-enough-1';
+const HIDDEN = '/k7Qm2ZxT9vB4nR8w'; // скрытый адрес панели (cfg.adminPath)
+const API = HIDDEN + '/api';
 
 test('маршруты: /admin/session, возврат, уведомление — только с ADMIN_TOKEN; сотрудник — только STAFF_TOKEN и только уведомления', async () => {
   const { createApp } = loadApp();
@@ -189,29 +191,29 @@ test('маршруты: /admin/session, возврат, уведомление �
     admin: { confirmRefund: id => { log.push(['refund', id]); return { id }; }, notified: (id, by) => { log.push(['notified', id, by]); return { id }; } },
     staff: { orders: () => [{ id: 'ORD-1' }], notified: (id, by) => { log.push(['staffNotified', id, by]); return { id }; } }
   };
-  const app = createApp({ cfg: { allowedOrigins: [], adminToken: ADMIN, staffToken: STAFF, orderGuard: { minIntervalSec: 30, maxPer10Min: 3 } }, service });
+  const app = createApp({ cfg: { allowedOrigins: [], adminToken: ADMIN, adminPath: HIDDEN, staffToken: STAFF, orderGuard: { minIntervalSec: 30, maxPer10Min: 3 } }, service });
   const get = (m, p) => app.routes.find(r => r.method === m && r.path === p);
   const H = t => ({ headers: { authorization: 'Bearer ' + t }, ip: '9.9.9.9' });
 
-  for (const [m, p] of [['GET', '/api/v1/admin/session'], ['POST', '/api/v1/admin/orders/:id/refund-confirm'], ['POST', '/api/v1/admin/orders/:id/notified']]) {
-    assert.equal((await run(get(m, p).handlers, { headers: {}, ip: '9.9.9.1', params: { id: 'ORD-1' }, body: {} })).code, 401, p);
-    assert.equal((await run(get(m, p).handlers, { ...H(STAFF), params: { id: 'ORD-1' }, body: {} })).code, 401, 'STAFF_TOKEN не открывает ' + p);
+  for (const [m, p] of [['GET', API + '/session'], ['POST', API + '/orders/:id/refund-confirm'], ['POST', API + '/orders/:id/notified']]) {
+    assert.equal((await run(get(m, p).handlers, { headers: {}, ip: '9.9.9.1', params: { id: 'ORD-1' }, body: {} })).code, 404, p);
+    assert.equal((await run(get(m, p).handlers, { ...H(STAFF), params: { id: 'ORD-1' }, body: {} })).code, 404, 'STAFF_TOKEN не открывает ' + p);
   }
-  assert.deepEqual((await run(get('GET', '/api/v1/admin/session').handlers, H(ADMIN))).body, { ok: true, mode: 'env' });
-  await run(get('POST', '/api/v1/admin/orders/:id/refund-confirm').handlers, { ...H(ADMIN), params: { id: 'ORD-7' }, body: {} });
-  await run(get('POST', '/api/v1/admin/orders/:id/notified').handlers, { ...H(ADMIN), params: { id: 'ORD-7' }, body: { by: 'Анна' } });
+  assert.deepEqual((await run(get('GET', API + '/session').handlers, H(ADMIN))).body, { ok: true, mode: 'env' });
+  await run(get('POST', API + '/orders/:id/refund-confirm').handlers, { ...H(ADMIN), params: { id: 'ORD-7' }, body: {} });
+  await run(get('POST', API + '/orders/:id/notified').handlers, { ...H(ADMIN), params: { id: 'ORD-7' }, body: { by: 'Анна' } });
 
-  assert.equal((await run(get('GET', '/api/v1/staff/orders').handlers, { headers: {}, ip: '9.9.9.2' })).code, 401);
-  assert.deepEqual((await run(get('GET', '/api/v1/staff/orders').handlers, H(STAFF))).body, [{ id: 'ORD-1' }]);
-  await run(get('POST', '/api/v1/staff/orders/:id/notified').handlers, { ...H(STAFF), params: { id: 'ORD-8' }, body: { by: 'Иван' } });
-  assert.equal((await run(get('GET', '/api/v1/staff/orders').handlers, H(ADMIN))).code, 401, 'ADMIN_TOKEN не нужен сотрудникам');
+  assert.equal((await run(get('GET', API + '/staff/orders').handlers, { headers: {}, ip: '9.9.9.2' })).code, 404);
+  assert.deepEqual((await run(get('GET', API + '/staff/orders').handlers, H(STAFF))).body, [{ id: 'ORD-1' }]);
+  await run(get('POST', API + '/staff/orders/:id/notified').handlers, { ...H(STAFF), params: { id: 'ORD-8' }, body: { by: 'Иван' } });
+  assert.equal((await run(get('GET', API + '/staff/orders').handlers, H(ADMIN))).code, 404, 'ADMIN_TOKEN не нужен сотрудникам');
 
   await run(get('POST', '/api/v1/orders/cancel').handlers, { ip: '5.5.5.5', body: { orderId: 'ORD-9', phone: PHONE } });
   assert.deepEqual(log, [['refund', 'ORD-7'], ['notified', 'ORD-7', 'Анна'], ['staffNotified', 'ORD-8', 'Иван'], ['cancel', 'ORD-9', PHONE]]);
 
   // без STAFF_TOKEN раздел сотрудников выключен
-  const app2 = loadApp().createApp({ cfg: { allowedOrigins: [], adminToken: ADMIN }, service });
-  assert.equal((await run(app2.routes.find(r => r.path === '/api/v1/staff/orders').handlers, H(STAFF))).code, 404);
+  const app2 = loadApp().createApp({ cfg: { allowedOrigins: [], adminToken: ADMIN, adminPath: HIDDEN }, service });
+  assert.equal((await run(app2.routes.find(r => r.path === API + '/staff/orders').handlers, H(STAFF))).code, 404);
 });
 
 test('антиспам заказов: повтор с того же IP слишком быстро → 429; ошибки ввода не считаются', async () => {
