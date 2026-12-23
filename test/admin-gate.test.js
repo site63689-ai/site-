@@ -30,7 +30,7 @@ async function start(env = {}, extra = {}) {
   let createApp;
   try { delete require.cache[require.resolve('../src/app')]; ({ createApp } = require('../src/app')); } finally { Module._load = orig; }
   const db = openDb(':memory:');
-  const content = makeContentStore(db); content.seed({ products: [] }, 'seed:embedded');
+  const content = makeContentStore(db); content.seed(extra.seed || { products: [] }, 'seed:embedded');
   const service = { publicMethods: () => ({ online: [], offline: [] }), admin: { orders: () => [{ secret: 'ЗАКАЗ' }] }, staff: { orders: () => [] } };
   const panel = extra.panel ? { store: { hasMaster: () => false, locked: false }, auth: { hasMaster: () => false }, runtime: {}, env: {} } : null;
   const server = createApp({ cfg, service, siteHtml: HTML, content, privateStore: makePrivateStore(db), adminFiles: loadAdminFiles(), panel }).listen(0);
@@ -40,7 +40,7 @@ async function start(env = {}, extra = {}) {
     const res = await fetch(`http://127.0.0.1:${server.address().port}${p}`, { method, headers: { 'X-Forwarded-For': '10.0.' + (n >> 8) + '.' + (n++ & 255), ...headers } });
     return { status: res.status, headers: res.headers, text: await res.text() };
   };
-  return { cfg, routes, call, close: () => server.close() };
+  return { cfg, routes, call, content, close: () => server.close() };
 }
 
 test('каждый маршрут панели без токена и с неверным токеном отвечает так же, как несуществующий адрес', async () => {
@@ -140,4 +140,97 @@ test('скрытый адрес: свой из ADMIN_PATH или вычисле�
     const c = makeConfig({ ADMIN_TOKEN: TOKEN, ADMIN_PATH: bad });
     assert.equal(c.adminPath, auto); assert.equal(c.adminPathRejected, true);
   }
+});
+
+/* ---------- отзывы на проверке ---------- */
+const REVIEWS = { products: [], reviews: [
+  { id: 1, author: 'Одобренная Анна', rating: 5, text: 'виден всем', approved: true },
+  { id: 2, author: 'Скрытый Гость', rating: 1, text: 'ещё не проверен', approved: false }
+] };
+const HIDDEN = /Скрытый Гость|ещё не проверен/;
+
+test('отзыв на проверке не попадает посетителям ни через страницу, ни через публичные данные', async () => {
+  const t = await start({}, { seed: REVIEWS });
+  try {
+    for (const p of ['/', '/index.html', '/api/v1/state', '/api/v1/state?sections=reviews', '/api/v1/state?sections=reviews,products']) {
+      const out = await t.call('GET', p);
+      assert.equal(out.status, 200, p);
+      assert.ok(!HIDDEN.test(out.text), p + ': отзыв на проверке виден посторонним');
+      assert.match(out.text, /Одобренная Анна/, p + ': одобренный отзыв остаётся на сайте');
+    }
+    // новый отзыв покупателя после того, как страница уже собрана и лежит в кэше
+    const r = t.content.addReview({ author: 'Скрытый Гость', rating: 4, text: 'ещё не проверен' });
+    assert.ok(!HIDDEN.test((await t.call('GET', '/')).text + (await t.call('GET', '/api/v1/state')).text));
+    // одобрили — появился, снова скрыли — исчез
+    t.content.applyOps({ reviews: { upsert: [{ ...r, approved: true }] } }, 'admin', 'Нина');
+    assert.match((await t.call('GET', '/')).text, HIDDEN);
+    assert.match((await t.call('GET', '/api/v1/state')).text, HIDDEN);
+    t.content.applyOps({ reviews: { upsert: [{ ...r, approved: false }] } }, 'admin', 'Нина');
+    assert.ok(!HIDDEN.test((await t.call('GET', '/')).text + (await t.call('GET', '/api/v1/state')).text));
+    // имя того, кто менял сайт, тоже наружу не уходит
+    const st = JSON.parse((await t.call('GET', '/api/v1/state')).text);
+    assert.deepEqual(Object.keys(st).sort(), ['content', 'updatedAt', 'v']);
+  } finally { t.close(); }
+});
+
+test('панель видит отзывы на проверке: и на странице, и при обновлении; без токена — 404', async () => {
+  const t = await start({}, { seed: REVIEWS });
+  try {
+    const api = t.cfg.adminPath + '/api/state';
+    for (const k of [TOKEN, STAFF]) {
+      assert.match((await t.call('GET', t.cfg.adminPath, { 'X-Access-Key': k })).text, HIDDEN);
+      const st = JSON.parse((await t.call('GET', api + '?sections=reviews', { 'X-Access-Key': k })).text);
+      assert.deepEqual(Object.keys(st.content), ['reviews']);
+      assert.deepEqual(st.content.reviews.map(r => r.approved), [true, false]);
+    }
+    for (const h of [{}, { 'X-Access-Key': 'wrong-token-0123456789' }]) {
+      const out = await t.call('GET', api, h);
+      assert.equal(out.status, 404); assert.ok(!HIDDEN.test(out.text));
+    }
+    // страница панели не должна «заразить» кэш страницы для посетителей
+    assert.ok(!HIDDEN.test((await t.call('GET', '/')).text));
+  } finally { t.close(); }
+});
+
+test('копия в облаке и выгрузка index.html: без отзывов на проверке; панель обновляется по закрытому адресу', () => {
+  const src = HTML.slice(HTML.indexOf('function buildCloudStatePayload()')); const fn = src.slice(0, src.indexOf('\n        }') + 10);
+  const build = mode => new Function('SERVER_MODE', 'state', 'pruneExpiredChatSessions', 'extractContent', 'cloneJ', fn + '\nreturn buildCloudStatePayload();')(
+    mode, { chatSessions: [{ id: 'c1' }], messages: [] }, () => {}, () => JSON.parse(JSON.stringify(REVIEWS)), x => JSON.parse(JSON.stringify(x)));
+  assert.deepEqual(build(true).reviews.map(r => r.id), [1]);
+  assert.deepEqual(build(true).chatSessions, [{ id: 'c1' }]);
+  assert.deepEqual(build(false).reviews.map(r => r.id), [1, 2], 'без своего сервера облако — единственное место хранения');
+  const js = loadAdminFiles().js;
+  assert.match(js, /fetchState = q => panelFetch\('\/state' \+ q/);
+  assert.match(js, /pub\.reviews = pub\.reviews\.filter\(r => r\.approved\)/);
+});
+
+test('знаки доллара в отзыве, товаре и названии не портят страницу магазина и панели', async () => {
+  const nasty = "Nice $' shop $& and $` or $$ </script>";
+  const t = await start({}, { seed: { products: [{ id: 1, name: { ru: nasty, en: nasty, ka: nasty }, price: 1 }], settings: { siteName: { ru: nasty, en: nasty, ka: nasty } },
+    reviews: [{ id: 1, author: nasty, rating: 5, text: nasty, approved: true }, { id: 2, author: 'B', rating: 5, text: nasty, approved: false }] } });
+  try {
+    for (const [p, h, n] of [['/', {}, 1], [t.cfg.adminPath, { 'X-Access-Key': TOKEN }, 2]]) {
+      const { text } = await t.call('GET', p, h);
+      assert.equal(text.split('<script id="serverStateScript">window').length, 2, p + ': страница не задвоилась');
+      const js = [...text.matchAll(/<script(?: id="[^"]*")?>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+      assert.ok(js.length >= 3, 'скриптов: ' + js.length);
+      for (const code of js) new (require('node:vm').Script)(code); // бросит ошибку, если скрипт испорчен
+      const win = {}; new Function('window', 'window' + text.split('<script id="serverStateScript">window')[1].split('</script>')[0])(win);
+      assert.equal(win.__SERVER_STATE__.content.reviews.length, n);
+      assert.equal(win.__SERVER_STATE__.content.reviews[0].text, nasty);
+    }
+  } finally { t.close(); }
+});
+
+test('поток отзывов не мешает администратору сохранять: у чтения содержимого свой лимит', async () => {
+  const t = await start({}, { seed: REVIEWS });
+  try {
+    const api = t.cfg.adminPath + '/api', h = { 'X-Access-Key': TOKEN, Authorization: 'Bearer ' + TOKEN, 'X-Forwarded-For': '10.9.9.9' };
+    for (let i = 0; i < 60; i++) assert.equal((await t.call('GET', api + '/state?sections=reviews', h)).status, 200, 'обновление ' + i);
+    assert.equal((await t.call('GET', api + '/session', h)).status, 200, 'остальные запросы панели не заблокированы');
+    // но и этот лимит есть: перебирать токен бесконечно нельзя
+    const bad = { 'X-Access-Key': 'wrong-token-0123456789', 'X-Forwarded-For': '10.9.9.8' }, codes = new Set();
+    for (let i = 0; i < 245; i++) codes.add((await t.call('GET', api + '/state', bad)).status);
+    assert.deepEqual([...codes].sort(), [404, 429]);
+  } finally { t.close(); }
 });

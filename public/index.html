@@ -1122,7 +1122,10 @@
         // В облако уходят только публичные данные витрины и переписка (белый список)
         function buildCloudStatePayload() {
             pruneExpiredChatSessions(state);
-            return Object.assign(extractContent(state), cloneJ({ chatSessions: state.chatSessions || [], messages: state.messages || [] }));
+            const content = extractContent(state);
+            // Облако читается публичным ключом: отзывы на проверке туда не копируем — они хранятся в базе сервера
+            if (SERVER_MODE) content.reviews = content.reviews.filter(r => r.approved);
+            return Object.assign(content, cloneJ({ chatSessions: state.chatSessions || [], messages: state.messages || [] }));
         }
 
         // Переписка из облака могла быть изменена кем угодно с публичным ключом: берём только корректные записи
@@ -2408,10 +2411,11 @@
 
         /* ---------- мгновенные обновления у всех открытых вкладок ---------- */
         let liveSource = null, livePollTimer = null;
+        function fetchState(q) { return srvFetch('/api/v1/state' + q, null, 20000); }
         async function pullState(sections) {
             try {
                 const q = sections && sections.length ? '?sections=' + encodeURIComponent(sections.join(',')) : '';
-                const r = await srvFetch('/api/v1/state' + q, null, 20000);
+                const r = await fetchState(q);
                 if (!r.ok || !r.data || !r.data.content || r.data.v < stateVersion) return;
                 const methodsBefore = methodsSignature();
                 applyServerContent(r.data.content, r.data.v);
@@ -2467,7 +2471,7 @@
         async function bootstrapServerState() {
             if (SERVER_MODE || !serverBase()) return;
             try {
-                const r = await srvFetch('/api/v1/state', null, 10000);
+                const r = await fetchState('');
                 if (r.ok && r.data && r.data.content) { SERVER_MODE = true; applyServerContent(r.data.content, r.data.v); persist(); renderPublic(); }
             } catch (e) { /* сервер недоступен: остаётся прежний режим (облако и кэш устройства) */ }
         }

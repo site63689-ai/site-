@@ -12,7 +12,8 @@ const STATE_MARK = '<script id="embeddedStateScript">';
 function injectServerState(html, state) {
   if (!state || !state.content || !html.includes(STATE_MARK)) return html;
   const json = JSON.stringify({ v: state.v, content: state.content }).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-  return html.replace(STATE_MARK, '<script id="serverStateScript">window.__SERVER_STATE__ = ' + json + ';</script>\n    ' + STATE_MARK);
+  // замена через функцию: иначе сочетания $' и $& в тексте отзыва или товара портят страницу
+  return html.replace(STATE_MARK, () => '<script id="serverStateScript">window.__SERVER_STATE__ = ' + json + ';</script>\n    ' + STATE_MARK);
 }
 // Облако (Supabase) для синхронизации чата поддержки — свой проект у каждого клиента, из переменных окружения
 function injectCloud(html, url, key) {
@@ -37,7 +38,7 @@ function injectMeta(html, content, baseUrl, lang = 'ka') {
   let out = html;
   const setMeta = (re, value) => { if (value) out = out.replace(re, (m, a, b) => a + escAttr(value) + b); };
   if (title) {
-    out = out.replace(/<title>[^<]*<\/title>/, '<title>' + escAttr(title) + '</title>');
+    out = out.replace(/<title>[^<]*<\/title>/, () => '<title>' + escAttr(title) + '</title>');
     setMeta(/(<meta property="og:title" content=")[^"]*(")/, title);
     setMeta(/(<meta name="twitter:title" content=")[^"]*(")/, title);
   }

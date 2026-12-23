@@ -1838,6 +1838,7 @@ async function exportStandaloneSite() {
     } catch (e) { alert(msg('serverErr')); return; }
 
     const pub = Object.assign(extractContent(state), { chatSessions: [], messages: [], customerOrders: [] });
+    pub.reviews = pub.reviews.filter(r => r.approved); // файл предназначен для публикации
     const json = JSON.stringify(pub, null, 2).replace(/</g, '\\u003c');
     html = html.replace(/<script id="serverStateScript">[\s\S]*?<\/script>\s*/, '')
         .replace(/(<script id="embeddedStateScript">)[\s\S]*?(<\/script>)/, (m, a, b) => a + '\n        const EMBEDDED_DEFAULT_STATE = ' + json + ';\n    ' + b)
@@ -1904,6 +1905,9 @@ async function exportStandaloneSite() {
         window.scrollTo(0, 0);
     };
 
+    // Посетителям сервер отдаёт только одобренные отзывы, панели нужны и те, что на проверке
+    fetchState = q => panelFetch('/state' + q, null, 20000);
+
     pullState = async function (sections) {
         await publishChain; // сначала дожидаемся своих публикаций, чтобы не потерять правку админа
         const a = document.activeElement;
@@ -1965,6 +1969,8 @@ async function exportStandaloneSite() {
     };
     startLiveSync = function () { shop.startLiveSync(); bindPrivate(); };
     bindPrivate();
+    // Обновления успели включиться раньше панели: перечитываем содержимое уже по закрытому адресу
+    if (liveSource) pullState(null);
 })();
 
 /* ---------- запуск ---------- */

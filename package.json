@@ -1,6 +1,6 @@
 {
   "name": "online-store",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Онлайн-магазин под ключ: витрина (KA/EN/RU), корзина, заказы, оплата (TBC, BOG, Stripe, перевод), ИИ-ассистент, админ-панель",
   "main": "src/server.js",

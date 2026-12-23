@@ -168,6 +168,16 @@ function makeContentStore(db, { onChange = () => {} } = {}) {
   }
 
   /**
+   * То же для посетителей сайта: только одобренные отзывы и без source (в нём имя того, кто последним менял сайт).
+   * Всё, что уходит без токена, должно браться отсюда, а не из get()
+   */
+  function getPublic(sections) {
+    const { source, ...st } = get(sections);
+    if (st.content && st.content.reviews) st.content = { ...st.content, reviews: st.content.reviews.filter(r => r.approved) };
+    return st;
+  }
+
+  /**
    * Применяет изменения админа поверх ТЕКУЩЕГО содержимого (а не поверх копии из браузера):
    * два админа, правящие разные товары одновременно, не затирают друг друга.
    * ops: { products|reviews: { create:[], upsert:[], delete:[id] }, settings|story: { set:{key:value} } }
@@ -249,7 +259,7 @@ function makeContentStore(db, { onChange = () => {} } = {}) {
     return review;
   }
 
-  return { get, seed, applyOps, addReview, version: () => (load() ? load().version : 0), source: () => (load() ? load().source : null) };
+  return { get, getPublic, seed, applyOps, addReview, version: () => (load() ? load().version : 0), source: () => (load() ? load().source : null) };
 }
 
 module.exports = { makeContentStore, cleanContent, PUBLIC_SETTING_KEYS, SECTIONS, STAFF_SECTIONS };

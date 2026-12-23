@@ -172,6 +172,11 @@ test('маршруты: чтение содержимого публично, з
 
   const st = await run(get('GET', '/api/v1/state').handlers, { ...H(), query: { sections: 'products' } });
   assert.deepEqual(Object.keys(st.body.content), ['products']);
+  // повторённый параметр и параметр-объект не роняют сервер
+  for (const [q, keys] of [[['products', 'reviews'], ['products', 'reviews']], [{ toString: 'reviews' }, null], [[{ a: 1 }], null], [[['products']], ['products']]]) {
+    const r = await run(get('GET', '/api/v1/state').handlers, { ...H(), query: { sections: q } });
+    assert.equal(r.code, 200); if (keys) assert.deepEqual(Object.keys(r.body.content).sort(), keys);
+  }
   assert.equal((await run(get('GET', '/api/v1/state/version').handlers, H())).body.v, 1);
 
   const ops = { products: { upsert: [{ id: 1, price: 99, name: { ru: 'Сумка' } }] } };
