@@ -1969,6 +1969,8 @@ async function exportStandaloneSite() {
     };
     startLiveSync = function () { shop.startLiveSync(); bindPrivate(); };
     bindPrivate();
+    // Обновления успели включиться раньше панели: перечитываем содержимое уже по закрытому адресу
+    if (liveSource) pullState(null);
 })();
 
 /* ---------- запуск ---------- */
