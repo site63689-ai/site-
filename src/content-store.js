@@ -14,7 +14,8 @@
  */
 const { HttpError, nowIso } = require('./util');
 const { upsertProducts } = require('./seed');
-const { cleanSizes, cleanFits } = require('./sizes');
+const { cleanSizes } = require('./sizes');
+const { cleanGender, cleanVariants } = require('./variants');
 
 const SECTIONS = ['products', 'settings', 'story', 'reviews'];
 const STAFF_SECTIONS = ['products', 'reviews']; // младшие администраторы: товары и отзывы, как в их вкладках
@@ -43,10 +44,11 @@ function cleanProduct(p) {
     rating: Number.isFinite(rating) && rating >= 0 && rating <= 5 ? rating : 5,
     reviewsCount: Math.max(0, Math.min(1e6, Math.floor(Number(p.reviewsCount) || 0))),
     inStock: p.inStock !== false,
-    // размерная сетка: 'none' | 'clothing' | 'pants' | 'shoes' | 'custom' и размеры, отмеченные админом как имеющиеся в наличии
+    // размерная сетка: 'none' | 'clothing' | 'shoes' и размеры, отмеченные админом как имеющиеся в наличии
     ...cleanSizes(p.sizeType, p.sizes),
-    // крой / посадка (Baggy, Slim, …): пусто — у товара нет выбора кроя
-    fits: cleanFits(p.fits)
+    // парфюмерия: пол и варианты (объём — свой текст, своя цена и наличие); у старых товаров — '' и []
+    gender: cleanGender(p.gender),
+    variants: cleanVariants(p.variants)
   };
 }
 

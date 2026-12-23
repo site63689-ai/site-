@@ -42,7 +42,7 @@ function makeLiveKnowledge({ url, key, staticMd = '', stateId = 'main', ttlMs = 
       if (!payload || typeof payload !== 'object' || !Array.isArray(payload.products)) throw new Error('нет данных каталога');
       snap.state = payload;
       snap.kb = buildKnowledge(payload, staticMd);
-      stats.source = 'живые данные админки';
+      stats.source = 'живые данные магазина';
       stats.lastOkAt = new Date(now()).toISOString();
       stats.updatedAt = (row && row.updated_at) || null;
     } catch (e) {

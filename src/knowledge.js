@@ -65,16 +65,23 @@ function buildKnowledge(state, staticMd, methods = null) {
     if (!Number.isFinite(price)) return;
     const title = loc(p.name, 'ka') || loc(p.name, 'en') || loc(p.name, 'ru');
     if (!title) return;
-    out.push(`\n### ${title} — ${price} ₾`);
+    const vp = Array.isArray(p.variants) ? p.variants.map(v => Number(v && v.price)).filter(Number.isFinite) : [];
+    // формат заголовка разбирают офлайн-ответы: «### Название — 120 ₾»; у товара с вариантами — минимальная цена
+    out.push(`\n### ${title} — ${vp.length ? Math.min(...vp) : price} ₾`);
+    if (vp.length) out.push(`Цена зависит от выбранного варианта: от ${Math.min(...vp)} ₾`);
     out.push(langLines(p.name, 'Название ').replace(/^Название - /gm, 'Название '));
     out.push('Наличие: ' + (p.inStock === false ? 'нет в наличии (временно отсутствует, заказать сейчас нельзя)' : 'в наличии'));
-    const SIZE_KIND = { clothing: 'одежды', pants: 'брюк / джинсов', shoes: 'обуви, EU', custom: 'свои' };
-    if (SIZE_KIND[p.sizeType]) {
+    if (p.sizeType === 'clothing' || p.sizeType === 'shoes') {
+      const kind = p.sizeType === 'clothing' ? 'одежды' : 'обуви';
       const list = Array.isArray(p.sizes) ? p.sizes.map(oneLine).filter(Boolean) : [];
-      out.push(`Размеры (${SIZE_KIND[p.sizeType]}) в наличии: ` + (list.length ? list.join(', ') : 'нет (ни одного размера сейчас нет в наличии)'));
+      out.push(`Размеры (${kind}) в наличии: ` + (list.length ? list.join(', ') : 'нет (ни одного размера сейчас нет в наличии)'));
     }
-    const fits = Array.isArray(p.fits) ? p.fits.map(oneLine).filter(Boolean) : [];
-    if (fits.length) out.push('Крой / посадка на выбор: ' + fits.join(', '));
+    const GENDER = { male: 'мужской (მამაკაცის)', female: 'женский (ქალის)', unisex: 'унисекс (უნისექსი)' };
+    if (GENDER[p.gender]) out.push('Для кого: ' + GENDER[p.gender]);
+    if (Array.isArray(p.variants) && p.variants.length) {
+      out.push('Варианты (объём — цена; покупатель выбирает вариант, цена заказа — цена выбранного варианта):');
+      p.variants.forEach(v => { if (v && v.label) out.push(`- ${oneLine(v.label)} — ${Number(v.price)} ₾ — ${v.inStock === false ? 'нет в наличии' : 'в наличии'}`); });
+    }
     const desc = langLines(p.desc);
     if (desc) out.push('Описание:\n' + desc);
   });

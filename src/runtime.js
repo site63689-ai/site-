@@ -11,8 +11,9 @@
 const { makeConfig } = require('./config');
 const { SECRETS } = require('./secrets/schema');
 
-// Всё, что в режиме panel хранится в панели, а не в переменных окружения
-const PANEL_ENV_NAMES = [...SECRETS.map(s => s.name), 'ADMIN_TOKEN', 'GROQ', 'GEMINI_API_KEY', 'GEMINI', 'ANTHROPIC_API_KEY'];
+// Всё, что в режиме panel хранится в панели, а не в переменных окружения. ADMIN_TOKEN сюда не входит:
+// он открывает саму панель и нужен в обоих режимах (мастер-пароль спрашивается сверх него)
+const PANEL_ENV_NAMES = [...SECRETS.map(s => s.name), 'GROQ', 'GEMINI_API_KEY', 'GEMINI', 'ANTHROPIC_API_KEY'];
 
 function makeRuntime({ env = process.env, mode = 'env', store = null, factories }) {
   const F = factories;

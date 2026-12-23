@@ -8,7 +8,8 @@ const { HttpError, clean, digits, nowIso } = require('./util');
 const { analyzeMessage } = require('./analysis');
 const { upsertProducts } = require('./seed');
 const { makeBankTransfer } = require('./bank-transfer');
-const { cleanOrderSize, cleanOrderFit, hasSizeGrid, hasFits } = require('./sizes');
+const { cleanOrderSize } = require('./sizes');
+const { cleanVariantId } = require('./variants');
 
 const LANGS = ['ru', 'ka', 'en'];
 const OFFLINE_METHODS = ['courier', 'cash'];
@@ -161,17 +162,18 @@ function makeService({ db, cfg, payments, telegram, live = null, onOrderEvent = 
     if (!name || !address) throw new HttpError(400, 'missing_fields', 'Name and address are required');
     if (!isValidPhone(phone)) throw new HttpError(400, 'bad_phone', 'Invalid phone number');
     if (!Array.isArray(b.items) || !b.items.length || b.items.length > MAX_LINES) throw new HttpError(400, 'bad_items', 'Cart is empty or too large');
-    // Позиции объединяются по «товар + размер + крой»: один товар разных размеров/кроя — отдельные строки заказа
+    // Позиции объединяются по паре «товар + размер»: один товар разных размеров — отдельные строки заказа
     const merged = new Map();
     for (const it of b.items) {
       const id = Number(it && it.id);
       const qty = Number(it && it.qty);
       const size = cleanOrderSize(it && it.size);
-      const fit = cleanOrderFit(it && it.fit);
-      if (!Number.isInteger(id) || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY || size === null || fit === null) throw new HttpError(400, 'bad_items', 'Invalid item');
-      const key = id + '|' + size + '|' + fit;
+      const variantId = cleanVariantId(it && it.variantId);
+      if (!Number.isInteger(id) || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY || size === null || variantId === null) throw new HttpError(400, 'bad_items', 'Invalid item');
+      // позиция корзины = товар + вариант (+ размер): 30 მლ и 100 მლ одного аромата — разные строки со своими ценами
+      const key = id + '|' + size + '|' + variantId;
       const prev = merged.get(key);
-      merged.set(key, { id, size, fit, qty: Math.min((prev ? prev.qty : 0) + qty, MAX_QTY) });
+      merged.set(key, { id, size, variantId, qty: Math.min((prev ? prev.qty : 0) + qty, MAX_QTY) });
     }
     const method = String(b.method || '').toLowerCase();
     if (![...OFFLINE_METHODS, TRANSFER, ...ONLINE_METHODS].includes(method)) throw new HttpError(400, 'bad_method', 'Unknown payment method');
@@ -213,29 +215,35 @@ function makeService({ db, cfg, payments, telegram, live = null, onOrderEvent = 
     const items = [];
     let total = 0;
     const lines = new Map();
-    for (const { id, qty, size: askedSize, fit: askedFit } of v.items.values()) {
+    for (const { id, qty, size: askedSize, variantId } of v.items.values()) {
       const p = q.product.get(id);
       if (!p) throw new HttpError(400, 'unknown_product', `Product ${id} is not available`);
       const lp = liveProducts && liveProducts.get(id);
       if (p.in_stock === 0 || (lp && lp.inStock === false)) throw new HttpError(409, 'out_of_stock', `Product ${id} is out of stock`);
       // Размер: у товара с размерной сеткой обязателен и должен быть среди отмеченных админом; у товара без сетки — не нужен
       let size = askedSize;
-      let fit = askedFit;
       if (lp) {
-        const hasGrid = hasSizeGrid(lp);
+        const hasGrid = lp.sizeType === 'clothing' || lp.sizeType === 'shoes';
         if (hasGrid && !size) throw new HttpError(400, 'size_required', `Choose a size for product ${id}`);
         if (hasGrid && !(Array.isArray(lp.sizes) && lp.sizes.includes(size))) throw new HttpError(409, 'size_unavailable', `Size ${size} of product ${id} is not available`);
         if (!hasGrid) size = '';
-        // Крой: у товара с вариантами кроя обязателен и должен быть среди отмеченных админом; у товара без кроя — не нужен
-        const withFits = hasFits(lp);
-        if (withFits && !fit) throw new HttpError(400, 'fit_required', `Choose a fit for product ${id}`);
-        if (withFits && !lp.fits.includes(fit)) throw new HttpError(409, 'fit_unavailable', `Fit ${fit} of product ${id} is not available`);
-        if (!withFits) fit = '';
       }
-      const key = id + '|' + size + '|' + fit;
+      // Вариант (объём): у товара с вариантами обязателен, должен быть в наличии; цена — строго цена этого варианта из базы
+      const vars = lp && Array.isArray(lp.variants) ? lp.variants : [];
+      let variant = null;
+      if (vars.length) {
+        if (!variantId) throw new HttpError(400, 'variant_required', `Choose a variant for product ${id}`);
+        variant = vars.find(x => x && x.id === variantId) || null;
+        if (!variant || variant.inStock === false) throw new HttpError(409, 'variant_unavailable', `Variant ${variantId} of product ${id} is not available`);
+      } else if (variantId && !lp) {
+        throw new HttpError(409, 'variant_unavailable', `Variant ${variantId} of product ${id} is not available`);
+      }
+      const priceTetri = variant ? Math.round(Number(variant.price) * 100) : p.price_tetri;
+      if (!Number.isInteger(priceTetri) || priceTetri <= 0) throw new HttpError(409, 'variant_unavailable', `Product ${id} has no valid price`);
+      const key = id + '|' + size + '|' + (variant ? variant.id : '');
       const line = lines.get(key);
       if (line) line.qty = Math.min(line.qty + qty, MAX_QTY);
-      else lines.set(key, { id: p.id, qty, priceTetri: p.price_tetri, name: { ru: p.name_ru, ka: p.name_ka, en: p.name_en }, ...(size ? { size } : {}), ...(fit ? { fit } : {}) });
+      else lines.set(key, { id: p.id, qty, priceTetri, name: { ru: p.name_ru, ka: p.name_ka, en: p.name_en }, ...(size ? { size } : {}), ...(variant ? { variantId: variant.id, variant: variant.label } : {}) });
     }
     for (const it of lines.values()) { items.push(it); total += it.priceTetri * it.qty; }
     if (!Number.isInteger(total) || total <= 0) throw new HttpError(400, 'bad_total', 'Order total must be positive');
@@ -491,7 +499,7 @@ function makeService({ db, cfg, payments, telegram, live = null, onOrderEvent = 
   // Короткая карточка для сотрудника (младший администратор): только то, что нужно, чтобы уведомить клиента
   function staffShape(o) {
     return { id: o.id, createdAt: o.created_at, name: o.customer_name, phone: o.phone, lang: o.lang, totalTetri: o.total_tetri, method: o.method,
-      display: displayStatus(o), items: JSON.parse(o.items_json).map(i => ({ name: i.name, qty: i.qty, ...(i.size ? { size: i.size } : {}), ...(i.fit ? { fit: i.fit } : {}) })), notifiedAt: o.notified_at || null, notifiedBy: o.notified_by || null };
+      display: displayStatus(o), items: JSON.parse(o.items_json).map(i => ({ name: i.name, qty: i.qty, ...(i.size ? { size: i.size } : {}), ...(i.variant ? { variant: i.variant } : {}) })), notifiedAt: o.notified_at || null, notifiedBy: o.notified_by || null };
   }
 
   function markNotified(id, by) {
