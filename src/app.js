@@ -226,8 +226,9 @@ function createApp({ cfg, service, assistant = null, getAssistant = null, panel 
   const jsonBig = express.json({ limit: '15mb' });
   const byOf = req => (req.body && typeof req.body.by === 'string' ? req.body.by : '');
   if (content) {
-    // Всё содержимое, включая отзывы на проверке: для владельца и сотрудника (верный токен уже проверил gate)
-    admin.get('/state', (req, res) => {
+    // Всё содержимое, включая отзывы на проверке: для владельца и сотрудника (верный токен проверяет gate).
+    // Лимит свой: панель перечитывает содержимое после каждого нового отзыва и не должна тратить на это лимит сохранений
+    if (adminBase) app.get(adminBase + '/api/state', rateLimit({ windowMs: 60 * 1000, max: 240 }), gate, (req, res) => {
       const st = content.get(sectionsOf(req));
       if (!st.content) return res.status(404).json({ error: 'not_found' });
       res.json(st);
