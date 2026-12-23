@@ -203,3 +203,21 @@ test('копия в облаке и выгрузка index.html: без отзы
   assert.match(js, /fetchState = q => panelFetch\('\/state' \+ q/);
   assert.match(js, /pub\.reviews = pub\.reviews\.filter\(r => r\.approved\)/);
 });
+
+test('знаки доллара в отзыве, товаре и названии не портят страницу магазина и панели', async () => {
+  const nasty = "Nice $' shop $& and $` or $$ </script>";
+  const t = await start({}, { seed: { products: [{ id: 1, name: { ru: nasty, en: nasty, ka: nasty }, price: 1 }], settings: { siteName: { ru: nasty, en: nasty, ka: nasty } },
+    reviews: [{ id: 1, author: nasty, rating: 5, text: nasty, approved: true }, { id: 2, author: 'B', rating: 5, text: nasty, approved: false }] } });
+  try {
+    for (const [p, h, n] of [['/', {}, 1], [t.cfg.adminPath, { 'X-Access-Key': TOKEN }, 2]]) {
+      const { text } = await t.call('GET', p, h);
+      assert.equal(text.split('<script id="serverStateScript">window').length, 2, p + ': страница не задвоилась');
+      const js = [...text.matchAll(/<script(?: id="[^"]*")?>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+      assert.ok(js.length >= 3, 'скриптов: ' + js.length);
+      for (const code of js) new (require('node:vm').Script)(code); // бросит ошибку, если скрипт испорчен
+      const win = {}; new Function('window', 'window' + text.split('<script id="serverStateScript">window')[1].split('</script>')[0])(win);
+      assert.equal(win.__SERVER_STATE__.content.reviews.length, n);
+      assert.equal(win.__SERVER_STATE__.content.reviews[0].text, nasty);
+    }
+  } finally { t.close(); }
+});
