@@ -80,7 +80,7 @@ function createApp({ cfg, service, assistant = null, getAssistant = null, panel 
   app.get('/api/v1/reviews', limitLoose, (req, res) => res.json(service.approvedReviews()));
 
   // ---------- Центральное содержимое сайта и мгновенные обновления ----------
-  const sectionsOf = req => String((req.query && req.query.sections) || '').split(',').map(s => s.trim()).filter(Boolean);
+  const sectionsOf = req => [(req.query && req.query.sections) || ''].flat(9).filter(s => typeof s === 'string').join(',').split(',').map(s => s.trim()).filter(Boolean);
   if (hub) app.get('/api/v1/events', limitLoose, (req, res) => hub.handler(req, res));
   if (content) {
     app.get('/api/v1/state/version', limitLoose, (req, res) => res.json({ v: content.version() }));
