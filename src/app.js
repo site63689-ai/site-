@@ -80,12 +80,13 @@ function createApp({ cfg, service, assistant = null, getAssistant = null, panel 
   app.get('/api/v1/reviews', limitLoose, (req, res) => res.json(service.approvedReviews()));
 
   // ---------- Центральное содержимое сайта и мгновенные обновления ----------
+  const sectionsOf = req => String((req.query && req.query.sections) || '').split(',').map(s => s.trim()).filter(Boolean);
   if (hub) app.get('/api/v1/events', limitLoose, (req, res) => hub.handler(req, res));
   if (content) {
     app.get('/api/v1/state/version', limitLoose, (req, res) => res.json({ v: content.version() }));
+    // Посетителям — только одобренные отзывы. Полный список, с отзывами на проверке, панель берёт по своему адресу /state
     app.get('/api/v1/state', limitLoose, (req, res) => {
-      const sections = String((req.query && req.query.sections) || '').split(',').map(s => s.trim()).filter(Boolean);
-      const st = content.get(sections);
+      const st = content.getPublic(sectionsOf(req));
       if (!st.content) return res.status(404).json({ error: 'not_found' });
       res.json(st);
     });
@@ -225,6 +226,12 @@ function createApp({ cfg, service, assistant = null, getAssistant = null, panel 
   const jsonBig = express.json({ limit: '15mb' });
   const byOf = req => (req.body && typeof req.body.by === 'string' ? req.body.by : '');
   if (content) {
+    // Всё содержимое, включая отзывы на проверке: для владельца и сотрудника (верный токен уже проверил gate)
+    admin.get('/state', (req, res) => {
+      const st = content.get(sectionsOf(req));
+      if (!st.content) return res.status(404).json({ error: 'not_found' });
+      res.json(st);
+    });
     admin.post('/state/ops', requireAdmin, jsonBig, saved('content', req => content.applyOps(req.body && req.body.ops, 'admin', byOf(req))));
     admin.post('/staff/state/ops', requireStaff, jsonBig, saved('content', req => content.applyOps(req.body && req.body.ops, 'staff', byOf(req))));
   }
@@ -287,7 +294,7 @@ function createApp({ cfg, service, assistant = null, getAssistant = null, panel 
     const currentPage = () => {
       if (!content) return siteHtml;
       const v = content.version();
-      if (v !== page.v) { const st = content.get(); page.html = injectServerState(siteHtml, st); page.meta = st.content; page.v = v; }
+      if (v !== page.v) { const st = content.getPublic(); page.html = injectServerState(siteHtml, st); page.meta = st.content; page.v = v; }
       return page.html;
     };
     // Адрес сайта для полных ссылок в превью: PUBLIC_BASE_URL / SITE_URL, иначе адрес, по которому открыли страницу
@@ -309,7 +316,8 @@ function createApp({ cfg, service, assistant = null, getAssistant = null, panel 
       res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': SITE_CSP, 'X-Robots-Tag': 'noindex, nofollow' });
       if (!role) return res.status(404).send(adminFiles.gate);
       res.set('X-Access-Role', role);
-      res.send(buildAdminPage(currentPage(), adminFiles));
+      // не currentPage(): там содержимое для посетителей, а панели нужны и отзывы на проверке
+      res.send(buildAdminPage(content ? injectServerState(siteHtml, content.get()) : siteHtml, adminFiles));
     });
   }
 
