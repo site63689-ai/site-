@@ -2471,7 +2471,7 @@
         async function bootstrapServerState() {
             if (SERVER_MODE || !serverBase()) return;
             try {
-                const r = await srvFetch('/api/v1/state', null, 10000);
+                const r = await fetchState('');
                 if (r.ok && r.data && r.data.content) { SERVER_MODE = true; applyServerContent(r.data.content, r.data.v); persist(); renderPublic(); }
             } catch (e) { /* сервер недоступен: остаётся прежний режим (облако и кэш устройства) */ }
         }
