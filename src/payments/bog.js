@@ -1,5 +1,6 @@
 'use strict';
 const { withSize } = require('../sizes');
+const { withVariant } = require('../variants');
 /**
  * Модуль оплаты Bank of Georgia (BOG Payments API).
  * Документация: https://api.bog.ge/docs/en/payments/introduction
@@ -77,8 +78,8 @@ function makeBog(cfg) {
         currency: 'GEL',
         total_amount: lari(order.total_tetri),
         basket: order.items.map(i => ({
-          product_id: String(i.id) + (i.size ? '-' + i.size : ''),
-          description: clean(withSize(i.name.en || i.name.ru || i.name.ka || '', i.size, 'en'), 100),
+          product_id: String(i.id) + (i.variantId ? '-' + i.variantId : '') + (i.size ? '-' + i.size : ''),
+          description: clean(withSize(withVariant(i.name.en || i.name.ru || i.name.ka || '', i.variant), i.size, 'en'), 100),
           quantity: i.qty,
           unit_price: lari(i.priceTetri)
         }))
